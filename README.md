@@ -8,18 +8,15 @@
 
 <p align="center">The open-source control plane for coding agents.</p>
 
-> **About this fork — my agentic builder window.**
-> This is how I want to use my agentic builder window: many agent chats on one screen, split side by side or top and bottom, the way terminal panes split in herdr.
-> The `split-chat-panes` branch adds that:
+> **About this fork · T3 Code Fork**
+> The Windows x64 installer from this branch includes split chats by default. It uses a separate Windows profile and `~/.t3-fork` for local data. The download links below are for upstream T3 Code.
 >
-> - **Ctrl+Alt+D** splits right and **Ctrl+Alt+Shift+D** splits down, as many times as you like.
-> - Each pane is its own chat with its own message box.
-> - Drag a divider to resize; double-click it to make the panes equal again.
-> - **Ctrl+Alt+W** closes the focused pane and **Ctrl+Alt+Arrows** move between panes.
-> - The sidebar shows which pane each chat is open in.
-> - The layout stays the same after a restart.
->
-> To use it in the desktop app, build `apps/web`, then choose **View → Use Custom Frontend…** and pick `apps/web/dist`.
+> - **Ctrl+Alt+D** splits right and **Ctrl+Alt+Shift+D** splits down. Pick a chat, drag the divider to resize, or double-click to equalize.
+> - **Ctrl+Alt+Arrows** moves focus. Add **Shift** to swap panes. **Ctrl+Alt+Enter** maximizes or restores a pane without unloading the others. **Ctrl+Alt+W** closes a side pane.
+> - Pane headers and sidebar numbers show a blue dot while working, an amber exclamation for input or approval, a green check for unseen completion, a red cross for errors, and a grey ring when idle. A moving line shows progress. Waiting panes glow until viewed and completions flash once. Reduced motion uses static indicators.
+> - Click **Open thread** on a pane alert or press **Ctrl+Alt+J** to visit the oldest other pane needing you. System notifications require OS or browser permission.
+> - Pinch or use **Ctrl+wheel** over a chat to zoom its content. Click its percentage or press **Ctrl+0** in the pane to reset. **Shift+pinch** and **Ctrl+= / Ctrl+-** zoom the app. Layout and pane zoom survive restarts.
+> - Right-click a header for pane actions. **Ctrl+Alt+/** opens the shortcut list. Split controls appear on windows wider than 980 pixels.
 
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·

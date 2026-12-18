@@ -67,6 +67,45 @@ describe("chat split layout", () => {
     expect(state().root).toBe(root);
   });
 
+  it("swaps nested leaves with their zoom and restores only persistent state", () => {
+    state().split(MAIN_PANE_ID, "row");
+    const right = state().focusedPaneId;
+    state().setThread(right, key);
+    state().setZoom(right, 120);
+    state().split(right, "column");
+    state().focus(right);
+    state().swap(right, MAIN_PANE_ID);
+    state().toggleMaximize(right);
+    expect(state().root).toMatchObject({
+      first: { id: right, zoom: 120, threadKey: key },
+      second: { first: MAIN_LEAF },
+    });
+    expect(state()).toMatchObject({ focusedPaneId: right, maximized: true });
+    const options = useChatSplitStore.persist.getOptions();
+    expect(
+      options.merge!(options.partialize!(state()), useChatSplitStore.getInitialState()),
+    ).toMatchObject({
+      root: state().root,
+      focusedPaneId: MAIN_PANE_ID,
+      maximized: false,
+    });
+    state().close(right);
+    expect(state()).toMatchObject({ focusedPaneId: MAIN_PANE_ID, maximized: false });
+  });
+
+  it("bounds zoom and restores the layout when splitting a maximized pane", () => {
+    state().setZoom(MAIN_PANE_ID, 500);
+    state().setZoom(MAIN_PANE_ID, NaN);
+    expect(state().root).toMatchObject({ zoom: 200 });
+    state().split(MAIN_PANE_ID, "row");
+    const id = state().focusedPaneId;
+    state().setZoom(id, 0);
+    state().toggleMaximize(id);
+    state().split(id, "column");
+    expect(state().maximized).toBe(false);
+    expect(listPaneLeaves(state().root).map((leaf) => leaf.zoom ?? 100)).toEqual([200, 50, 100]);
+  });
+
   it("restores valid panes and discards damaged layouts", () => {
     const merge = useChatSplitStore.persist.getOptions().merge!;
     const current = state();
@@ -79,6 +118,7 @@ describe("chat split layout", () => {
       { ...root, ratio: 0 },
       { ...root, second: { kind: "leaf", id: "extra", threadKey: "malformed" } },
       { ...MAIN_LEAF, id: "missing-main" },
+      { ...MAIN_LEAF, zoom: -5 },
     ]) {
       expect(merge({ root: invalid }, current)).toBe(current);
     }

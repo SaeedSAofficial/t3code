@@ -45,6 +45,8 @@ import {
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
+import { MAIN_PANE_ID, listPaneLeaves, useChatSplitStore } from "../chatSplitStore";
+import { focusChatPaneContent } from "./chat/SplitChatControl";
 import { toastManager } from "./ui/toast";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -139,11 +141,25 @@ export function startThreadNotifications(
       environmentId?: EnvironmentId;
       threadId?: ThreadId;
     };
+  const splitPaneFor = (key: string) => {
+    const { root } = useChatSplitStore.getState();
+    if (root.kind !== "split" || !document.querySelector("[data-chat-split-root]")) return;
+    const active = activeThread();
+    if (
+      active.threadId &&
+      active.environmentId &&
+      threadKey({ environmentId: active.environmentId, threadId: active.threadId }) === key
+    )
+      return MAIN_PANE_ID;
+    return listPaneLeaves(root).find((leaf) => leaf.threadKey === key)?.id;
+  };
   const closeOpenedThreadToasts = () => {
     const { environmentId, threadId } = activeThread();
-    if (environmentId === undefined || threadId === undefined) return;
-    const opened = threadKey({ environmentId, threadId });
-    closeToasts((key) => key === opened);
+    const opened = environmentId && threadId ? threadKey({ environmentId, threadId }) : null;
+    closeToasts((key) => {
+      const pane = splitPaneFor(key);
+      return pane ? pane === useChatSplitStore.getState().focusedPaneId : key === opened;
+    });
   };
   // A notification shown before the tag filter turned on must not stay on screen. While hiding,
   // one whose thread left the live list (archived) cannot be judged, so it closes too.
@@ -203,24 +219,38 @@ export function startThreadNotifications(
               : status === "request"
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
+    const threadRef = { environmentId, threadId: thread.id };
+    const toastKey = threadKey(threadRef);
+    const pane = isThreadPoppedOut(threadRef) ? undefined : splitPaneFor(toastKey);
+    if (!pane && mode === "off" && !inAppNotificationsEnabled) return;
+    const visible = document.visibilityState === "visible" && document.hasFocus();
+    if (pane && visible && pane === useChatSplitStore.getState().focusedPaneId) return;
+    const openThread = () => {
+      if (revealThreadPopout(threadRef)) return;
+      const current = splitPaneFor(toastKey);
+      if (current) {
+        useChatSplitStore.getState().focus(current);
+        requestAnimationFrame(() => focusChatPaneContent(current));
+        return;
+      }
+      void router.navigate({ to: "/$environmentId/$threadId", params: threadRef });
+    };
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
         hasNotificationSound(getClientSettings().notificationMode),
       );
     }
-    const threadRef = { environmentId, threadId: thread.id };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
     if (
-      inAppNotificationsEnabled &&
-      document.visibilityState === "visible" &&
-      document.hasFocus() &&
-      // The main window has only a placeholder for a popped-out thread.
-      (active.environmentId !== environmentId ||
-        active.threadId !== thread.id ||
-        isThreadPoppedOut(threadRef))
+      pane ||
+      (inAppNotificationsEnabled &&
+        visible &&
+        // The main window has only a placeholder for a popped-out thread.
+        (active.environmentId !== environmentId ||
+          active.threadId !== thread.id ||
+          isThreadPoppedOut(threadRef)))
     ) {
-      const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
@@ -245,20 +275,15 @@ export function startThreadNotifications(
           children: m(msg("Open thread")),
           onClick: () => {
             toastManager.close(toastId);
-            if (revealThreadPopout(threadRef)) return;
-            void router.navigate({
-              to: "/$environmentId/$threadId",
-              params: { environmentId, threadId: thread.id },
-            });
+            openThread();
           },
         },
       });
       openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
-      return;
+      if (!pane) return;
     }
     if (
-      !hasDesktopNotifications(mode) ||
-      (document.visibilityState === "visible" && document.hasFocus()) ||
+      (!pane && (!hasDesktopNotifications(mode) || visible)) ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
@@ -278,13 +303,9 @@ export function startThreadNotifications(
       trackNotification(environmentId, thread, notification);
       notification.addEventListener("click", () => {
         notification.close();
-        if (revealThreadPopout(threadRef)) return;
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
-        void router.navigate({
-          to: "/$environmentId/$threadId",
-          params: { environmentId, threadId: thread.id },
-        });
+        openThread();
       });
     } catch {
       // Some browsers expose Notification but reject desktop presentation.
@@ -423,7 +444,10 @@ export function startThreadNotifications(
 
   const syncEnvironments = () => {
     const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
-    const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
+    const enabled =
+      notificationMode !== "off" ||
+      inAppNotificationsEnabled ||
+      useChatSplitStore.getState().root.kind === "split";
     if (!enabled) closeToasts(() => true);
     const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];
     const activeIds = new Set(environmentIds);
@@ -525,6 +549,10 @@ export function startThreadNotifications(
     registry.subscribe(environmentThreadShells.anyEnvironmentHidingAtom, closeHiddenPending),
     registry.subscribe(environmentThreadShells.threadRefsAtom, closeHiddenPending),
   ];
+  const unsubscribeSplit = useChatSplitStore.subscribe((state, previous) => {
+    if (state.root.kind !== previous.root.kind) syncEnvironments();
+    if (state.focusedPaneId !== previous.focusedPaneId) closeOpenedThreadToasts();
+  });
   const unsubscribeRoute = router.subscribe("onResolved", closeOpenedThreadToasts);
   onSettings();
 
@@ -535,9 +563,11 @@ export function startThreadNotifications(
     unsubscribeEnvironmentIds();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();
     unsubscribeRoute();
+    unsubscribeSplit();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
     stopModeListeners();
+    clearPending();
     closeToasts(() => true);
   };
 }

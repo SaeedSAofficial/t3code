@@ -1,3 +1,4 @@
+import { usePaneViewed } from "./PaneStatus";
 import { useAtomMount } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -63,7 +64,11 @@ function threadVisitTrackerFor(view: Window) {
 // shell's updatedAt, which ticks while a run streams. The tracker subscribes to
 // it outside React, so ChatView keeps reading the quiet shell.
 export function ThreadVisitWatermark(props: { readonly threadRef: ScopedThreadRef }) {
-  useAtomMount(threadVisitTrackerFor(useOwnerWindow())(props.threadRef));
   useThreadHtmlPreviewTheme(props.threadRef);
+  return usePaneViewed() ? <ViewedThread threadRef={props.threadRef} /> : null;
+}
+
+function ViewedThread(props: { readonly threadRef: ScopedThreadRef }) {
+  useAtomMount(threadVisitTrackerFor(useOwnerWindow())(props.threadRef));
   return null;
 }

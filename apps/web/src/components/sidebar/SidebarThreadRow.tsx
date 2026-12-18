@@ -83,7 +83,13 @@ import type { MessageResolver } from "../../i18n/messages";
 
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
-import { listPaneLeaves, useChatSplitStore, type ChatPaneNode } from "../../chatSplitStore";
+import { PaneIndicator } from "../chat/PaneStatus";
+import {
+  listPaneLeaves,
+  MAIN_PANE_ID,
+  useChatSplitStore,
+  type ChatPaneNode,
+} from "../../chatSplitStore";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { useUiStateStore } from "../../uiStateStore";
@@ -822,7 +828,7 @@ const paneNumbers = new WeakMap<ChatPaneNode, Map<string, number>>();
 
 function sidebarPaneNumber(root: ChatPaneNode, threadKey: string, isMain: boolean) {
   if (root.kind === "leaf") return undefined;
-  if (isMain) return 1;
+  if (isMain) return listPaneLeaves(root).findIndex((leaf) => leaf.id === MAIN_PANE_ID) + 1;
   const cached = paneNumbers.get(root);
   if (cached) return cached.get(threadKey);
   const numbers = new Map<string, number>();
@@ -837,22 +843,14 @@ function SidebarPaneBadge(props: { threadKey: string; isMain: boolean }) {
   const number = useChatSplitStore((state) =>
     sidebarPaneNumber(state.root, props.threadKey, props.isMain),
   );
-  return number === undefined ? null : <VisiblePaneBadge number={number} />;
+  return number === undefined ? null : (
+    <VisiblePaneBadge number={number} threadKey={props.threadKey} />
+  );
 }
 
-function VisiblePaneBadge({ number }: { number: number }) {
-  const gt = useGT();
+function VisiblePaneBadge(props: { number: number; threadKey: string }) {
   const narrow = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
-  if (narrow) return null;
-  const label = gt`Chat pane ${number}`;
-  return (
-    <span
-      aria-label={label}
-      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded bg-primary/10 px-1 text-3xs font-medium text-primary tabular-nums"
-    >
-      {number}
-    </span>
-  );
+  return narrow ? null : <PaneIndicator {...props} />;
 }
 
 export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {

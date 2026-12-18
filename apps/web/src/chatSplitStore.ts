@@ -11,6 +11,7 @@ export interface ChatPaneLeaf {
   readonly kind: "leaf";
   readonly id: string;
   readonly threadKey: string | null;
+  readonly zoom?: number;
 }
 
 export interface ChatPaneSplit {
@@ -56,6 +57,11 @@ function isValidTree(root: unknown): root is ChatPaneNode {
     if (typeof node.id !== "string" || !node.id || ids.has(node.id)) return false;
     ids.add(node.id);
     if (node.kind === "leaf") {
+      if (
+        node.zoom !== undefined &&
+        (!Number.isInteger(node.zoom) || node.zoom < 50 || node.zoom > 200)
+      )
+        return false;
       if (node.threadKey === null) return true;
       if (
         node.id === MAIN_PANE_ID ||
@@ -88,6 +94,10 @@ function isValidTree(root: unknown): root is ChatPaneNode {
 interface ChatSplitState {
   readonly root: ChatPaneNode;
   readonly focusedPaneId: string;
+  readonly maximized: boolean;
+  toggleMaximize: (paneId: string) => void;
+  swap: (firstId: string, secondId: string) => void;
+  setZoom: (paneId: string, percent: number) => void;
   split: (paneId: string, direction: ChatPaneSplit["direction"]) => void;
   close: (paneId: string) => void;
   setThread: (paneId: string, threadKey: string | null) => void;
@@ -100,6 +110,34 @@ export const useChatSplitStore = create<ChatSplitState>()(
     (set, get) => ({
       root: MAIN_LEAF,
       focusedPaneId: MAIN_PANE_ID,
+      maximized: false,
+      toggleMaximize: (paneId) => {
+        const { root, maximized, focusedPaneId } = get();
+        if (root.kind === "split" && listPaneLeaves(root).some((leaf) => leaf.id === paneId))
+          set({ focusedPaneId: paneId, maximized: !maximized || focusedPaneId !== paneId });
+      },
+      swap: (firstId, secondId) => {
+        const { root } = get();
+        const leaves = listPaneLeaves(root);
+        const first = leaves.find((leaf) => leaf.id === firstId);
+        const second = leaves.find((leaf) => leaf.id === secondId);
+        if (!first || !second || first === second) return;
+        const exchange = (node: ChatPaneNode): ChatPaneNode => {
+          if (node === first) return second;
+          if (node === second) return first;
+          if (node.kind === "leaf") return node;
+          return { ...node, first: exchange(node.first), second: exchange(node.second) };
+        };
+        set({ root: exchange(root) });
+      },
+      setZoom: (paneId, percent) => {
+        if (!Number.isFinite(percent)) return;
+        const zoom = Math.min(200, Math.max(50, Math.round(percent)));
+        const root = updatePane(get().root, paneId, (node) =>
+          node.kind === "leaf" && (node.zoom ?? 100) !== zoom ? { ...node, zoom } : node,
+        );
+        if (root && root !== get().root) set({ root });
+      },
       split: (paneId, direction) => {
         const id = randomUUID();
         const root = updatePane(get().root, paneId, (first) =>
@@ -114,7 +152,7 @@ export const useChatSplitStore = create<ChatSplitState>()(
               }
             : first,
         );
-        if (root && root !== get().root) set({ root, focusedPaneId: id });
+        if (root && root !== get().root) set({ root, focusedPaneId: id, maximized: false });
       },
       close: (paneId) => {
         if (paneId === MAIN_PANE_ID) return;
@@ -123,6 +161,7 @@ export const useChatSplitStore = create<ChatSplitState>()(
         const index = leaves.findIndex((leaf) => leaf.id === paneId);
         if (index < 0) return;
         set({
+          maximized: false,
           root: updatePane(root, paneId, () => null) ?? MAIN_LEAF,
           focusedPaneId:
             focusedPaneId === paneId ? (leaves[index - 1]?.id ?? MAIN_PANE_ID) : focusedPaneId,

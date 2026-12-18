@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -21,6 +23,10 @@ import {
   MAIN_PANE_ID,
   useChatSplitStore,
 } from "../../chatSplitStore";
+import { readLocalApi } from "../../localApi";
+import { contextMenuSourceOf } from "../../contextMenuSource";
+import { PaneContext, PaneEffects, PaneHeaderStatus } from "./PaneStatus";
+import { PaneShortcuts } from "./PaneShortcuts";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -47,29 +53,32 @@ function neighborPaneId(
   fromId: string,
   direction: "left" | "right" | "up" | "down",
 ): string | null {
-  const panes = Array.from(document.querySelectorAll<HTMLElement>("[data-chat-pane-id]"));
-  const from = panes.find((pane) => pane.dataset.chatPaneId === fromId);
-  if (!from) return null;
-  const a = from.getBoundingClientRect();
-  const ax = a.left + a.width / 2;
-  const ay = a.top + a.height / 2;
+  const { panes } = layoutPanes(useChatSplitStore.getState().root, null);
+  const a = panes.find(({ leaf }) => leaf.id === fromId)?.bounds;
+  if (!a) return null;
+  const container = document.querySelector("[data-chat-split-root]");
+  const width = container?.clientWidth ?? 1;
+  const height = container?.clientHeight ?? 1;
+  const ax = ((a.left + a.right) * width) / 2;
+  const ay = ((a.top + a.bottom) * height) / 2;
   let best: { id: string; score: number } | null = null;
-  for (const pane of panes) {
-    const id = pane.dataset.chatPaneId;
-    if (!id || id === fromId) continue;
-    const b = pane.getBoundingClientRect();
-    const bx = b.left + b.width / 2;
-    const by = b.top + b.height / 2;
+  for (const {
+    leaf: { id },
+    bounds: b,
+  } of panes) {
+    if (id === fromId) continue;
+    const bx = ((b.left + b.right) * width) / 2;
+    const by = ((b.top + b.bottom) * height) / 2;
     const dx = bx - ax;
     const dy = by - ay;
     const ahead =
       direction === "left"
-        ? b.right <= a.left + 1
+        ? b.right <= a.left
         : direction === "right"
-          ? b.left >= a.right - 1
+          ? b.left >= a.right
           : direction === "up"
-            ? b.bottom <= a.top + 1
-            : b.top >= a.bottom - 1;
+            ? b.bottom <= a.top
+            : b.top >= a.bottom;
     if (!ahead) continue;
     const along = direction === "left" || direction === "right" ? Math.abs(dx) : Math.abs(dy);
     const across = direction === "left" || direction === "right" ? Math.abs(dy) : Math.abs(dx);
@@ -79,14 +88,14 @@ function neighborPaneId(
   return best?.id ?? null;
 }
 
-function useChatSplitShortcuts(enabled: boolean) {
+function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => void) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register local layout shortcuts only while the chat route is interactive
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         !event.ctrlKey ||
-        !event.altKey ||
+        (!event.altKey && (event.shiftKey || event.code !== "Digit0")) ||
         event.metaKey ||
         event.defaultPrevented ||
         event.isComposing ||
@@ -100,6 +109,36 @@ function useChatSplitShortcuts(enabled: boolean) {
       const focused = store.focusedPaneId;
       let handled = true;
       switch (event.code) {
+        case "Digit0":
+          if (
+            event.altKey ||
+            !(
+              event.target instanceof Element &&
+              (event.target.closest("[data-chat-pane-id]") || event.target === document.body)
+            )
+          )
+            return;
+          store.setZoom(focused, 100);
+          break;
+        case "Slash":
+          if (!event.repeat) showHelp(true);
+          break;
+        case "Enter":
+          if (!event.repeat) store.toggleMaximize(focused);
+          break;
+        case "KeyJ": {
+          const candidates = Array.from(
+            document.querySelectorAll<HTMLElement>("[data-chat-split-root] [data-pane-waiting]"),
+          ).toSorted((a, b) => Number(a.dataset.paneWaiting) - Number(b.dataset.paneWaiting));
+          for (const node of candidates) {
+            const id = node.closest<HTMLElement>("[data-chat-pane-id]")?.dataset.chatPaneId;
+            if (!id || id === focused) continue;
+            store.focus(id);
+            requestAnimationFrame(() => focusChatPaneContent(id));
+            break;
+          }
+          break;
+        }
         case "KeyD":
           if (!event.repeat) store.split(focused, event.shiftKey ? "column" : "row");
           break;
@@ -115,12 +154,13 @@ function useChatSplitShortcuts(enabled: boolean) {
         case "ArrowRight":
         case "ArrowUp":
         case "ArrowDown": {
-          if (event.shiftKey || store.root.kind === "leaf") return;
+          if (store.root.kind === "leaf") return;
           const direction = event.code.slice(5).toLowerCase() as "left" | "right" | "up" | "down";
           const next = neighborPaneId(focused, direction);
           if (next === null) break;
-          store.focus(next);
-          focusChatPaneContent(next);
+          if (event.shiftKey) store.swap(focused, next);
+          else store.focus(next);
+          requestAnimationFrame(() => focusChatPaneContent(event.shiftKey ? focused : next));
           break;
         }
         default:
@@ -132,7 +172,7 @@ function useChatSplitShortcuts(enabled: boolean) {
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [enabled]);
+  }, [enabled, showHelp]);
 }
 
 interface Bounds {
@@ -185,7 +225,9 @@ export function ChatSplitLayout(props: {
   const narrow = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
   const root = narrow ? MAIN_LEAF : stored;
   const split = root.kind === "split";
-  useChatSplitShortcuts(props.enabled && !narrow);
+  const [help, showHelp] = useState(false);
+  const maximized = useChatSplitStore((state) => state.maximized);
+  useChatSplitShortcuts(props.enabled && !narrow, showHelp);
   const [drag, setDrag] = useState<{ id: string; ratio: number } | null>(null);
   const { panes, handles } = layoutPanes(root, drag);
 
@@ -225,53 +267,61 @@ export function ChatSplitLayout(props: {
   return (
     <div
       className={split ? "relative min-h-0 min-w-0 flex-1" : "contents"}
-      data-chat-split-root={split || undefined}
+      data-chat-split-root={(split && props.enabled) || undefined}
     >
       {panes.map(({ leaf, bounds }) => (
         <PaneLeafView
           key={leaf.id}
           leaf={leaf}
+          active={props.enabled}
+          narrow={narrow}
+          maximized={split && maximized}
           bounds={split ? bounds : null}
           main={leaf.id === MAIN_PANE_ID ? props.main : null}
           mainThreadKey={props.mainThreadKey}
         />
       ))}
-      {handles.map(({ split: node, bounds, edge }) => {
-        const row = node.direction === "row";
-        return (
-          <div
-            key={node.id}
-            role="separator"
-            aria-orientation={row ? "vertical" : "horizontal"}
-            style={
-              row
-                ? { ...position(bounds), left: `${edge * 100}%`, width: undefined }
-                : { ...position(bounds), top: `${edge * 100}%`, height: undefined }
-            }
-            className={cn(
-              "group absolute z-10 flex touch-none items-center justify-center select-none [-webkit-app-region:no-drag]",
-              row
-                ? "w-1.5 -translate-x-1/2 cursor-col-resize"
-                : "h-1.5 -translate-y-1/2 cursor-row-resize",
-            )}
-            onPointerDown={(event) => startResize(node, bounds, event)}
-            onDoubleClick={() => resize(node.id, 0.5)}
-          >
+      {help && <PaneShortcuts open={help} onOpenChange={showHelp} />}
+      {!maximized &&
+        handles.map(({ split: node, bounds, edge }) => {
+          const row = node.direction === "row";
+          return (
             <div
+              key={node.id}
+              role="separator"
+              aria-orientation={row ? "vertical" : "horizontal"}
+              style={
+                row
+                  ? { ...position(bounds), left: `${edge * 100}%`, width: undefined }
+                  : { ...position(bounds), top: `${edge * 100}%`, height: undefined }
+              }
               className={cn(
-                "rounded-full bg-border group-hover:bg-primary/60",
-                row ? "h-10 w-0.5" : "h-0.5 w-10",
+                "group absolute z-10 flex touch-none items-center justify-center select-none [-webkit-app-region:no-drag]",
+                row
+                  ? "w-1.5 -translate-x-1/2 cursor-col-resize"
+                  : "h-1.5 -translate-y-1/2 cursor-row-resize",
               )}
-            />
-          </div>
-        );
-      })}
+              onPointerDown={(event) => startResize(node, bounds, event)}
+              onDoubleClick={() => resize(node.id, 0.5)}
+            >
+              <div
+                className={cn(
+                  "rounded-full bg-border group-hover:bg-primary/60",
+                  row ? "h-10 w-0.5" : "h-0.5 w-10",
+                )}
+              />
+            </div>
+          );
+        })}
     </div>
   );
 }
 
 function PaneLeafView(props: {
   readonly leaf: ChatPaneLeaf;
+  readonly active: boolean;
+  readonly narrow: boolean;
+  readonly maximized: boolean;
   readonly bounds: Bounds | null;
   readonly main: ReactNode;
   readonly mainThreadKey: string | null;
@@ -280,15 +330,87 @@ function PaneLeafView(props: {
   const focused = useChatSplitStore((state) => state.focusedPaneId === leaf.id);
   const focus = useChatSplitStore((state) => state.focus);
   const isMain = leaf.id === MAIN_PANE_ID;
-  const topRight = bounds?.right === 1 && bounds.top === 0;
+  const gt = useGT();
+  const hidden = props.maximized && !focused;
+  const box = props.maximized && focused ? full : bounds;
+  const topRight = box?.right === 1 && box.top === 0;
+  const key = isMain
+    ? props.mainThreadKey
+    : leaf.threadKey === props.mainThreadKey
+      ? null
+      : leaf.threadKey;
+  const section = useRef<HTMLElement>(null);
+  const zoom = leaf.zoom ?? 100;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancelling Chromium pinch zoom requires a non-passive native listener
+  useEffect(() => {
+    const node = section.current;
+    if (!node || !props.active || props.narrow) return;
+    let percent = zoom;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || event.shiftKey || event.deltaY === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const delta = event.deltaY * (event.deltaMode === 0 ? 1 : 16);
+      percent = Math.min(
+        200,
+        Math.max(50, percent - Math.sign(delta) * Math.min(10, Math.max(1, Math.abs(delta)))),
+      );
+      useChatSplitStore.getState().setZoom(leaf.id, percent);
+    };
+    node.addEventListener("wheel", wheel, { capture: true, passive: false });
+    return () => node.removeEventListener("wheel", wheel, true);
+  }, [leaf.id, props.active, props.narrow, zoom]);
+  const menu = async (event: ReactMouseEvent) => {
+    if (
+      !props.active ||
+      props.narrow ||
+      !(event.target instanceof Element && event.target.closest("[data-chat-header]"))
+    )
+      return;
+    const api = readLocalApi();
+    if (!api) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const action = await api.contextMenu.show(
+      [
+        { id: "row", label: gt`Split right` },
+        { id: "column", label: gt`Split down` },
+        {
+          id: "maximize",
+          label: props.maximized ? gt`Restore panes` : gt`Maximize pane`,
+          disabled: !bounds,
+        },
+        { id: "reset", label: gt`Reset pane zoom`, disabled: zoom === 100 },
+        { id: "close", label: gt`Close pane`, disabled: isMain, separatorBefore: true },
+      ] as const,
+      { x: event.clientX, y: event.clientY },
+      contextMenuSourceOf(event),
+    );
+    const store = useChatSplitStore.getState();
+    if (action === "row" || action === "column") store.split(leaf.id, action);
+    if (action === "maximize") store.toggleMaximize(leaf.id);
+    if (action === "reset") store.setZoom(leaf.id, 100);
+    if (action === "close") store.close(leaf.id);
+    if (action)
+      requestAnimationFrame(() => focusChatPaneContent(useChatSplitStore.getState().focusedPaneId));
+  };
   return (
     <section
+      ref={section}
+      inert={hidden}
+      onContextMenuCapture={(event) => void menu(event)}
       data-chat-pane-id={leaf.id}
       data-side-chat-pane={isMain ? undefined : ""}
       tabIndex={bounds ? -1 : undefined}
       onPointerDownCapture={() => focus(leaf.id)}
       onFocusCapture={() => focus(leaf.id)}
-      style={bounds ? position(bounds) : undefined}
+      style={
+        {
+          ...(box ? position(box) : {}),
+          visibility: hidden ? "hidden" : undefined,
+          "--chat-pane-zoom": !props.narrow ? zoom / 100 : 1,
+        } as CSSProperties
+      }
       className={
         !bounds
           ? "contents"
@@ -300,7 +422,14 @@ function PaneLeafView(props: {
             )
       }
     >
-      {isMain ? props.main : <SplitPane leaf={leaf} mainThreadKey={props.mainThreadKey} />}
+      <PaneContext
+        value={!props.narrow ? { id: leaf.id, zoom, threadKey: key, active: props.active } : null}
+      >
+        {isMain ? props.main : <SplitPane leaf={leaf} mainThreadKey={props.mainThreadKey} />}
+        {bounds && key && (
+          <PaneEffects key={key} threadKey={key} focused={props.active && focused} />
+        )}
+      </PaneContext>
     </section>
   );
 }
@@ -314,9 +443,11 @@ function PaneHeader(props: {
   const gt = useGT();
   return (
     <div
+      data-chat-header
       style={{ paddingRight: "max(var(--spacing), var(--workspace-native-controls-inset, 0px))" }}
       className="flex h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 overflow-x-auto border-b border-border/60 pl-3 [-webkit-app-region:no-drag]"
     >
+      <PaneHeaderStatus />
       <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
       {props.trailing}
       {props.onOpenInMain ? (
@@ -500,7 +631,7 @@ function PanePicker(props: { readonly paneId: string; readonly mainThreadKey: st
   return (
     <>
       <PaneHeader paneId={paneId} title={gt`Open a chat in this pane`} />
-      <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 [zoom:var(--chat-pane-zoom)]">
         <Input
           data-chat-pane-picker-input
           autoFocus={focused}

@@ -641,6 +641,46 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+@keyframes pane-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes pane-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pane-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@utility pane-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pane-pulse 1.8s ease-in-out infinite;
+  }
+}
+@utility pane-progress {
+  @media (prefers-reduced-motion: no-preference) {
+    width: 35%;
+    animation: pane-progress 1.6s ease-in-out infinite;
+  }
+}
+@utility pane-flash {
+  animation: pane-flash 1.6s ease-out forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation-timing-function: steps(1, end);
+  }
+}
+
 @keyframes live-tool-shine {
   from {
     background-position:
