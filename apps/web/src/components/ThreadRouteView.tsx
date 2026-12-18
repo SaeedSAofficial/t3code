@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import ChatView from "./ChatView";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+import { ChatSplitLayout } from "./chat/ChatSplitLayout";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -271,7 +272,21 @@ export function ThreadRouteView({
       inert={background}
     >
       <BackgroundThreadContext value={background}>
-        <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
+        <HiddenThreadContext value={background}>
+          <ChatSplitLayout
+            main={view}
+            mainThreadKey={
+              serverThreadRef
+                ? threadKey(serverThreadRef)
+                : draftSession
+                  ? threadKey(draftSession)
+                  : draftRedirect
+                    ? threadKey(draftRedirect)
+                    : null
+            }
+            enabled={!background}
+          />
+        </HiddenThreadContext>
       </BackgroundThreadContext>
       {background ? null : redirect}
     </SidebarInset>

@@ -377,6 +377,7 @@ import {
   ThreadPanelHeaderControl,
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
+import { SplitChatControl } from "./chat/SplitChatControl";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -3213,7 +3214,8 @@ export default function ChatView(props: ChatViewProps) {
       modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
       composerFocus:
         activeElement?.getAttribute("data-testid") === "composer-editor" &&
-        isInSideChatPane(activeElement) === embedded,
+        isInSideChatPane(activeElement) === embedded &&
+        workspaceLayoutElement?.contains(activeElement) === true,
       draftThreadRoute: routeKind === "draft",
       turnRunning: phase === "running" || phase === "connecting",
       // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
@@ -3968,6 +3970,7 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
+      {!poppedOut && <SplitChatControl />}
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );
