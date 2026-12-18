@@ -16022,7 +16022,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -23557,5 +23566,23 @@
   "7d39525e886aef8d": "Réponse ou approbation requise",
   "10eec41a7dbc6989": ["Volet de discussion ", ["number"], " · ", ["status"]],
   "b31e7102b4f235f0": "Scinder à droite (Ctrl+Alt+D)",
-  "1163d934a2d9d6fd": "Scinder en bas (Ctrl+Alt+Shift+D)"
+  "1163d934a2d9d6fd": "Scinder en bas (Ctrl+Alt+Shift+D)",
+  "79b3f650a9a02ed5": "À traiter",
+  "5a3abfbcaf6817f2": "Demandes d’approbation",
+  "56db89462364c1fd": "Rien ne requiert votre attention.",
+  "8bf3cbc32c037854": "Aucune demande en attente.",
+  "2dd98ea872b186d5": "J/K sélectionner · A approuver · D refuser · Entrée ouvrir",
+  "5406d4a94488470b": "Dispositions enregistrées",
+  "cac865887923d07e": "Interroger plusieurs agents",
+  "5f6eac6cec6f3cca": "Ouvrez d’abord une discussion dans ce volet.",
+  "3226749faee28c15": "Nom de la disposition",
+  "411ab662c187c81a": "Enregistrer la disposition",
+  "87d3336cc78c4a2a": "Choisissez un autre nom de disposition.",
+  "1d3d9768fa0ea29d": ["Supprimer la disposition ", ["name"]],
+  "1bc08692680354f4": "Impossible de démarrer le fil.",
+  "7638ce4be535c59f": "Sélectionnez au moins deux modèles. Les nouveaux fils partagent cet espace de travail et nécessitent une approbation pour les modifications.",
+  "ad411ea5e8f521c7": "Aucun modèle disponible.",
+  "ce23c904a15270db": ["Envoyer aux modèles sélectionnés (", ["count"], ")"],
+  "17f44b1329eebea3": "Sélectionner · Approuver · Refuser · Ouvrir",
+  "93add68cc0be73d4": "Appels d’outils récents"
 }

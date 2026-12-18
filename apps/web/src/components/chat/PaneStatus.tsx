@@ -1,3 +1,4 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { parseThreadKey } from "@t3tools/client-runtime/state/entities";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -24,6 +25,10 @@ export const PaneContext = createContext<{
   zoom: number;
   threadKey: string | null;
   active: boolean;
+  activityTarget: HTMLDivElement | null;
+  setActivityTarget: (node: HTMLDivElement | null) => void;
+  meter: HTMLSpanElement | null;
+  setMeter: (node: HTMLSpanElement | null) => void;
 } | null>(null);
 
 type PaneActivity = {
@@ -38,6 +43,13 @@ function usePaneActivity(key: string | null): PaneActivity | null {
   const localVisit = useUiStateStore((state) =>
     ref ? state.threadLastVisitedAtById[scopedThreadKey(ref)] : undefined,
   );
+  return paneActivity(thread, localVisit);
+}
+
+export function paneActivity(
+  thread: EnvironmentThreadShell | null,
+  localVisit: string | undefined,
+): PaneActivity | null {
   if (!thread || thread.deletedAt || thread.archivedAt) return null;
   const status = resolveThreadListStatus(thread);
   if (status === "approval" || status === "input" || status === "request") {
@@ -127,6 +139,7 @@ export function PaneHeaderStatus() {
   return (
     <>
       <PaneIndicator threadKey={pane.threadKey} />
+      <span ref={pane.setMeter} className="flex shrink-0 empty:hidden" />
       {pane.zoom !== 100 && (
         <Button
           size="xs"

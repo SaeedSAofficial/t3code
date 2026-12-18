@@ -17295,7 +17295,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25096,5 +25101,23 @@
   "7d39525e886aef8d": "Potrzebna odpowiedź lub zgoda",
   "10eec41a7dbc6989": ["Panel czatu ", ["number"], " · ", ["status"]],
   "b31e7102b4f235f0": "Podziel w prawo (Ctrl+Alt+D)",
-  "1163d934a2d9d6fd": "Podziel w dół (Ctrl+Alt+Shift+D)"
+  "1163d934a2d9d6fd": "Podziel w dół (Ctrl+Alt+Shift+D)",
+  "79b3f650a9a02ed5": "Do sprawdzenia",
+  "5a3abfbcaf6817f2": "Kolejka zatwierdzeń",
+  "56db89462364c1fd": "Nic nie wymaga Twojej uwagi.",
+  "8bf3cbc32c037854": "Brak oczekujących próśb.",
+  "2dd98ea872b186d5": "J/K wybierz · A zatwierdź · D odrzuć · Enter otwórz",
+  "5406d4a94488470b": "Zapisane układy",
+  "cac865887923d07e": "Zapytaj kilku agentów",
+  "5f6eac6cec6f3cca": "Najpierw otwórz czat w tym panelu.",
+  "3226749faee28c15": "Nazwa układu",
+  "411ab662c187c81a": "Zapisz układ",
+  "87d3336cc78c4a2a": "Wybierz inną nazwę układu.",
+  "1d3d9768fa0ea29d": ["Usuń układ ", ["name"]],
+  "1bc08692680354f4": "Nie udało się rozpocząć wątku.",
+  "7638ce4be535c59f": "Wybierz co najmniej dwa modele. Nowe wątki współdzielą ten obszar roboczy i wymagają zatwierdzenia zmian.",
+  "ad411ea5e8f521c7": "Brak dostępnych modeli.",
+  "ce23c904a15270db": ["Wyślij do wybranych modeli (", ["count"], ")"],
+  "17f44b1329eebea3": "Wybierz · Zatwierdź · Odrzuć · Otwórz",
+  "93add68cc0be73d4": "Ostatnie wywołania narzędzi"
 }

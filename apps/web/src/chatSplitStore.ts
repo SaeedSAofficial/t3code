@@ -91,7 +91,57 @@ function isValidTree(root: unknown): root is ChatPaneNode {
   return check(root) && ids.has(MAIN_PANE_ID);
 }
 
+interface SavedLayout {
+  readonly name: string;
+  readonly root: ChatPaneNode;
+  readonly mainThreadKey: string;
+  readonly draftId: string | null;
+}
+
+function validLayout(value: unknown): value is SavedLayout {
+  if (!value || typeof value !== "object") return false;
+  const layout = value as Partial<SavedLayout>;
+  if (
+    typeof layout.name !== "string" ||
+    !layout.name.trim() ||
+    typeof layout.mainThreadKey !== "string" ||
+    !isValidTree(layout.root) ||
+    !(layout.draftId === null || typeof layout.draftId === "string")
+  )
+    return false;
+  try {
+    parseThreadKey(layout.mainThreadKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function comparisonTree(
+  leaves: ChatPaneLeaf[],
+  direction: ChatPaneSplit["direction"],
+): ChatPaneNode {
+  if (leaves.length === 1) return leaves[0]!;
+  const mid = Math.floor(leaves.length / 2);
+  const next = direction === "row" ? "column" : "row";
+  return {
+    kind: "split",
+    id: randomUUID(),
+    direction,
+    ratio: 0.5,
+    first: comparisonTree(leaves.slice(0, mid), next),
+    second: comparisonTree(leaves.slice(mid), next),
+  };
+}
+
 interface ChatSplitState {
+  readonly layouts: readonly SavedLayout[];
+  saveLayout: (name: string, mainThreadKey: string, draftId: string | null) => void;
+  deleteLayout: (name: string) => void;
+  restoreLayout: (name: string) => void;
+  compare: (paneId: string, keys: readonly string[]) => void;
+  readonly panel: "import" | "layouts" | "compare" | "help" | null;
+  showPanel: (panel: ChatSplitState["panel"]) => void;
   readonly root: ChatPaneNode;
   readonly focusedPaneId: string;
   readonly maximized: boolean;
@@ -109,6 +159,36 @@ export const useChatSplitStore = create<ChatSplitState>()(
   persist(
     (set, get) => ({
       root: MAIN_LEAF,
+      panel: null,
+      showPanel: (panel) => set({ panel }),
+      layouts: [],
+      saveLayout: (input, mainThreadKey, draftId) => {
+        const name = input.trim();
+        const { layouts, root } = get();
+        if (!name || layouts.some((layout) => layout.name === name)) return;
+        set({ layouts: [...layouts, { name, root, mainThreadKey, draftId }] });
+      },
+      restoreLayout: (name) => {
+        const layout = get().layouts.find((entry) => entry.name === name);
+        if (layout)
+          set({ root: layout.root, maximized: false, focusedPaneId: MAIN_PANE_ID, panel: null });
+      },
+      deleteLayout: (name) =>
+        set({ layouts: get().layouts.filter((layout) => layout.name !== name) }),
+      compare: (paneId, keys) => {
+        const { root } = get();
+        const leaves = listPaneLeaves(root);
+        const source =
+          leaves.find((leaf) => leaf.id === paneId) ??
+          leaves.find((leaf) => leaf.id === MAIN_PANE_ID)!;
+        const added = [...new Set(keys)]
+          .filter((key) => !leaves.some((leaf) => leaf.threadKey === key))
+          .map((threadKey): ChatPaneLeaf => ({ kind: "leaf", id: randomUUID(), threadKey }));
+        if (!added.length) return;
+        // Rebalance the whole workspace so adding several agents to a side pane doesn't create slivers.
+        leaves.splice(leaves.indexOf(source) + 1, 0, ...added);
+        set({ root: comparisonTree(leaves, "row"), focusedPaneId: added[0]!.id, maximized: false });
+      },
       focusedPaneId: MAIN_PANE_ID,
       maximized: false,
       toggleMaximize: (paneId) => {
@@ -201,10 +281,13 @@ export const useChatSplitStore = create<ChatSplitState>()(
       storage: createJSONStorage(() =>
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),
-      partialize: (state) => ({ root: state.root }),
+      partialize: (state) => ({ root: state.root, layouts: state.layouts }),
       merge: (persisted, current) => {
         const root = (persisted as Partial<ChatSplitState> | null)?.root;
-        return isValidTree(root) ? { ...current, root } : current;
+        const layouts = (persisted as Partial<ChatSplitState> | null)?.layouts;
+        const valid = Array.isArray(layouts) ? layouts.filter(validLayout) : [];
+        if (!isValidTree(root) && !valid.length) return current;
+        return { ...current, root: isValidTree(root) ? root : current.root, layouts: valid };
       },
     },
   ),

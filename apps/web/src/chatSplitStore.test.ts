@@ -106,6 +106,55 @@ describe("chat split layout", () => {
     expect(listPaneLeaves(state().root).map((leaf) => leaf.zoom ?? 100)).toEqual([200, 50, 100]);
   });
 
+  it("persists named snapshots independently of later edits and transient focus", () => {
+    state().split(MAIN_PANE_ID, "row");
+    state().setThread(state().focusedPaneId, key);
+    state().setZoom(MAIN_PANE_ID, 125);
+    const snapshot = state().root;
+    state().saveLayout(" Work ", "env\u0000main", null);
+    state().close(state().focusedPaneId);
+    state().saveLayout("Work", key, null);
+    const options = useChatSplitStore.persist.getOptions();
+    const data = options.partialize!(state());
+    useChatSplitStore.setState(options.merge!(data, useChatSplitStore.getInitialState()));
+    expect(state().layouts).toEqual([
+      { name: "Work", root: snapshot, mainThreadKey: "env\u0000main", draftId: null },
+    ]);
+    state().restoreLayout("Work");
+    expect(state().root).toEqual(snapshot);
+    state().deleteLayout("Work");
+    expect(state().layouts).toEqual([]);
+    expect(state().root).toEqual(snapshot);
+    expect(
+      options.merge!(
+        {
+          layouts: [
+            null,
+            { root: MAIN_LEAF, name: "Invalid", mainThreadKey: "broken", draftId: null },
+          ],
+        },
+        state(),
+      ).layouts,
+    ).toEqual([]);
+  });
+
+  it("rebalances existing splits and keeps the source and neighbors when comparing", () => {
+    state().split(MAIN_PANE_ID, "column");
+    const side = state().focusedPaneId;
+    state().setThread(side, key);
+    state().toggleMaximize(side);
+    state().compare(side, [key, "env\u0000a", "env\u0000b", "env\u0000b"]);
+    expect(state().root).toMatchObject({
+      direction: "row",
+      ratio: 0.5,
+      first: { direction: "column", ratio: 0.5, first: MAIN_LEAF, second: { id: side } },
+      second: { direction: "column" },
+    });
+    const leaves = listPaneLeaves(state().root);
+    expect(leaves.map((leaf) => leaf.threadKey)).toEqual([null, key, "env\u0000a", "env\u0000b"]);
+    expect(state()).toMatchObject({ focusedPaneId: leaves[2]!.id, maximized: false });
+  });
+
   it("restores valid panes and discards damaged layouts", () => {
     const merge = useChatSplitStore.persist.getOptions().merge!;
     const current = state();

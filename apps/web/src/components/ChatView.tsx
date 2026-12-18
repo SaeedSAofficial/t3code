@@ -377,7 +377,8 @@ import {
   ThreadPanelHeaderControl,
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
-import { PaneHeaderStatus } from "./chat/PaneStatus";
+import { PaneMeter } from "./chat/PaneTelemetry";
+import { PaneContext, PaneHeaderStatus } from "./chat/PaneStatus";
 import { SplitChatControl } from "./chat/SplitChatControl";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
@@ -1805,6 +1806,7 @@ export default function ChatView(props: ChatViewProps) {
     isCompacting,
     runlessWorkStartedAt,
   });
+  const currentPane = use(PaneContext);
   const activeContextWindow = deriveLatestContextWindowSnapshot(
     serverVisibleTurnItems ?? [],
     activeThreadLiveTokenUsage,
@@ -4014,6 +4016,7 @@ export default function ChatView(props: ChatViewProps) {
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
+        {currentPane && <PaneMeter usage={activeContextWindow} />}
         {embedded ? null : (
           <header
             ref={threadPanelPopoverAnchorRef}
@@ -4066,6 +4069,9 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {currentPane && (
+          <div ref={currentPane.setActivityTarget} className="shrink-0 empty:hidden" />
+        )}
         <div className="relative flex min-h-0 min-w-0 flex-1 [zoom:var(--chat-pane-zoom,1)]">
           <ThreadFindCanvas
             findOptions={{

@@ -1,4 +1,6 @@
 import { useGT } from "gt-react";
+import { useChatSplitStore } from "../../chatSplitStore";
+import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 
 export function PaneShortcuts({
@@ -14,6 +16,12 @@ export function PaneShortcuts({
     [gt`Split down`, "Ctrl+Alt+Shift+D"],
     [gt`Focus adjacent pane`, "Ctrl+Alt+← ↑ ↓ →"],
     [gt`Swap with adjacent pane`, "Ctrl+Alt+Shift+← ↑ ↓ →"],
+    [gt`Attention inbox`, "Ctrl+Alt+I"],
+    [gt`Import sessions`, "Ctrl+Alt+U", "import"],
+    [gt`Approval queue`, "Ctrl+Alt+Q"],
+    [gt`Select · Approve · Deny · Open`, "J/K · A · D · Enter"],
+    [gt`Saved layouts`, "Ctrl+Alt+L", "layouts"],
+    [gt`Ask several agents`, "Ctrl+Alt+M", "compare"],
     [gt`Focus oldest waiting pane`, "Ctrl+Alt+J"],
     [gt`Maximize or restore pane`, "Ctrl+Alt+Enter"],
     [gt`Close side pane`, "Ctrl+Alt+W"],
@@ -21,7 +29,7 @@ export function PaneShortcuts({
     [gt`Reset pane zoom`, "Ctrl+0"],
     [gt`Zoom app`, gt`Shift+pinch or Ctrl+= / −`],
     [gt`Show shortcuts`, "? · Ctrl+Alt+/"],
-  ];
+  ] as const;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup>
@@ -30,9 +38,21 @@ export function PaneShortcuts({
         </DialogHeader>
         <DialogPanel>
           <dl className="divide-y divide-border/60">
-            {entries.map(([label, keys]) => (
+            {entries.map(([label, keys, panel]) => (
               <div key={keys} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <dt>{label}</dt>
+                <dt>
+                  {panel ? (
+                    <Button
+                      variant="link"
+                      size="xs"
+                      onClick={() => useChatSplitStore.getState().showPanel(panel)}
+                    >
+                      {label}
+                    </Button>
+                  ) : (
+                    label
+                  )}
+                </dt>
                 <dd>
                   <kbd className="inline-block rounded border bg-muted px-1.5 py-0.5 text-xs">
                     {keys}

@@ -26,6 +26,7 @@ import {
 import { readLocalApi } from "../../localApi";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { PaneContext, PaneEffects, PaneHeaderStatus } from "./PaneStatus";
+import { PaneDialogs } from "./PaneDialogs";
 import { PaneShortcuts } from "./PaneShortcuts";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { ComposerHandleContext } from "../../composerHandleContext";
@@ -89,7 +90,7 @@ function neighborPaneId(
   return best?.id ?? null;
 }
 
-function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => void) {
+function useChatSplitShortcuts(enabled: boolean) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register local layout shortcuts only while the chat route is interactive
   useEffect(() => {
     if (!enabled) return;
@@ -125,7 +126,13 @@ function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => vo
           store.setZoom(focused, 100);
           break;
         case "Slash":
-          if (!event.repeat) showHelp(true);
+          if (!event.repeat) store.showPanel("help");
+          break;
+        case "KeyL":
+          if (!event.repeat) store.showPanel("layouts");
+          break;
+        case "KeyM":
+          if (!event.repeat) store.showPanel("compare");
           break;
         case "Enter":
           if (!event.repeat) store.toggleMaximize(focused);
@@ -181,7 +188,7 @@ function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => vo
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [enabled, showHelp]);
+  }, [enabled]);
 }
 
 interface Bounds {
@@ -234,9 +241,10 @@ export function ChatSplitLayout(props: {
   const narrow = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
   const root = narrow ? MAIN_LEAF : stored;
   const split = root.kind === "split";
-  const [help, showHelp] = useState(false);
+  const panel = useChatSplitStore((state) => state.panel);
+  const showPanel = useChatSplitStore((state) => state.showPanel);
   const maximized = useChatSplitStore((state) => state.maximized);
-  useChatSplitShortcuts(props.enabled && !narrow, showHelp);
+  useChatSplitShortcuts(props.enabled && !narrow);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- navigation opens the route in main, which a maximized side pane can hide
   useEffect(() => {
     if (props.enabled && props.mainThreadKey) useChatSplitStore.getState().focus(MAIN_PANE_ID);
@@ -294,7 +302,14 @@ export function ChatSplitLayout(props: {
           mainThreadKey={props.mainThreadKey}
         />
       ))}
-      {help && <PaneShortcuts open={help} onOpenChange={showHelp} />}
+      {props.enabled &&
+        !narrow &&
+        panel && panel !== "import" &&
+        (panel === "help" ? (
+          <PaneShortcuts open onOpenChange={() => showPanel(null)} />
+        ) : (
+          <PaneDialogs key={panel} panel={panel} mainThreadKey={props.mainThreadKey} />
+        ))}
       {!maximized &&
         handles.map(({ split: node, bounds, edge }) => {
           const row = node.direction === "row";
@@ -352,6 +367,8 @@ function PaneLeafView(props: {
     : leaf.threadKey === props.mainThreadKey
       ? null
       : leaf.threadKey;
+  const [activityTarget, setActivityTarget] = useState<HTMLDivElement | null>(null);
+  const [meter, setMeter] = useState<HTMLSpanElement | null>(null);
   const section = useRef<HTMLElement>(null);
   const zoom = leaf.zoom ?? 100;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancelling Chromium pinch zoom requires a non-passive native listener
@@ -436,7 +453,20 @@ function PaneLeafView(props: {
       }
     >
       <PaneContext
-        value={!props.narrow ? { id: leaf.id, zoom, threadKey: key, active: props.active } : null}
+        value={
+          !props.narrow
+            ? {
+                id: leaf.id,
+                zoom,
+                threadKey: key,
+                active: props.active,
+                meter,
+                setMeter,
+                activityTarget,
+                setActivityTarget,
+              }
+            : null
+        }
       >
         {isMain ? props.main : <SplitPane leaf={leaf} mainThreadKey={props.mainThreadKey} />}
         {bounds && key && (

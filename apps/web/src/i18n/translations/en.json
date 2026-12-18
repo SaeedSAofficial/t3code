@@ -15751,7 +15751,16 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "second", "other": "seconds" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "second",
+        "other": "seconds"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
   "4105164e21ea3baf": "Host power monitor",
@@ -23150,5 +23159,23 @@
   "7d39525e886aef8d": "Input or approval needed",
   "10eec41a7dbc6989": ["Chat pane ", ["number"], " · ", ["status"]],
   "b31e7102b4f235f0": "Split right (Ctrl+Alt+D)",
-  "1163d934a2d9d6fd": "Split down (Ctrl+Alt+Shift+D)"
+  "1163d934a2d9d6fd": "Split down (Ctrl+Alt+Shift+D)",
+  "79b3f650a9a02ed5": "Attention inbox",
+  "5a3abfbcaf6817f2": "Approval queue",
+  "56db89462364c1fd": "Nothing needs your attention.",
+  "8bf3cbc32c037854": "No pending requests.",
+  "2dd98ea872b186d5": "J/K select · A approve · D deny · Enter open",
+  "5406d4a94488470b": "Saved layouts",
+  "cac865887923d07e": "Ask several agents",
+  "5f6eac6cec6f3cca": "Open a chat in this pane first.",
+  "3226749faee28c15": "Layout name",
+  "411ab662c187c81a": "Save layout",
+  "87d3336cc78c4a2a": "Choose a different layout name.",
+  "1d3d9768fa0ea29d": ["Delete layout ", ["name"]],
+  "1bc08692680354f4": "Could not start thread.",
+  "7638ce4be535c59f": "Select at least two models. New threads share this workspace and require approval for changes.",
+  "ad411ea5e8f521c7": "No available models.",
+  "ce23c904a15270db": ["Send to selected models (", ["count"], ")"],
+  "17f44b1329eebea3": "Select · Approve · Deny · Open",
+  "93add68cc0be73d4": "Recent tool calls"
 }

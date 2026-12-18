@@ -16,6 +16,11 @@
 > - Pane headers and sidebar numbers show a blue dot while working, an amber exclamation for input or approval, a green check for unseen completion, a red cross for errors, and a grey ring when idle. A moving line shows progress. Waiting panes glow until viewed and completions flash once. Reduced motion uses static indicators.
 > - Click **Open thread** on a pane alert or press **Ctrl+Alt+J** to visit the oldest unseen request. Keep pressing to cycle through waiting agents. System notifications require OS or browser permission.
 > - Pinch or use **Ctrl+wheel** over a chat to zoom its content. Click its percentage or press **Ctrl+0** in the pane to reset. **Shift+pinch** and **Ctrl+= / Ctrl+-** zoom the app. Layout and pane zoom survive restarts.
+> - **Import sessions** in the sidebar or **Ctrl+Alt+U** opens Claude Code and Codex sessions on the selected machine. Pick one to copy its history into the matching project. Continue on a native fork when available, or in a new session with the imported messages as context. The source transcript stays untouched.
+> - **Ctrl+Alt+I** opens the sidebar attention inbox for requests, unseen completions and errors. Its badge counts unread threads. **Ctrl+Alt+Q** opens the approval queue. Use **J/K** to select, **A** to approve once, **D** to deny and **Enter** to open a question or review special permissions.
+> - Use **Saved layouts** beside the split controls or **Ctrl+Alt+L** to name, restore or delete a local snapshot of your panes, sizes, zoom and threads.
+> - **Ask several agents** (**Ctrl+Alt+M**) sends one prompt to selected models in new panes. They share the source workspace in approval-required mode. Concurrent edits can conflict.
+> - Headers show reported context tokens and turn amber at 80% usage. Click a tick below the header to jump to recent tool activity or its collapsed group. Blue means read or search, green edit, amber command, red error and grey other.
 > - Right-click a header for pane actions. Press **?** outside a text field or **Ctrl+Alt+/** anywhere in chat to see the shortcuts. Split controls appear on windows wider than 980 pixels.
 
 <p align="center">

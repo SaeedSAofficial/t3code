@@ -15981,7 +15981,16 @@
   "e05df18a60c4310e": "Política compartilhada",
   "1a242d5421628927": "Controla se o trabalho em segundo plano pode rodar depois que um intervalo inscrito dispara.",
   "77fdf9a4e5c0285d": "Atualiza o status dos branches remotos em segundo plano.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "segundo", "other": "segundos" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "segundo",
+        "other": "segundos"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
   "4105164e21ea3baf": "Monitor de energia do host",
@@ -23458,5 +23467,23 @@
   "7d39525e886aef8d": "Resposta ou aprovação necessária",
   "10eec41a7dbc6989": ["Painel de chat ", ["number"], " · ", ["status"]],
   "b31e7102b4f235f0": "Dividir à direita (Ctrl+Alt+D)",
-  "1163d934a2d9d6fd": "Dividir abaixo (Ctrl+Alt+Shift+D)"
+  "1163d934a2d9d6fd": "Dividir abaixo (Ctrl+Alt+Shift+D)",
+  "79b3f650a9a02ed5": "Pendências",
+  "5a3abfbcaf6817f2": "Fila de aprovações",
+  "56db89462364c1fd": "Nada requer sua atenção.",
+  "8bf3cbc32c037854": "Nenhuma solicitação pendente.",
+  "2dd98ea872b186d5": "J/K selecionar · A aprovar · D negar · Enter abrir",
+  "5406d4a94488470b": "Layouts salvos",
+  "cac865887923d07e": "Perguntar a vários agentes",
+  "5f6eac6cec6f3cca": "Primeiro, abra um chat neste painel.",
+  "3226749faee28c15": "Nome do layout",
+  "411ab662c187c81a": "Salvar layout",
+  "87d3336cc78c4a2a": "Escolha outro nome para o layout.",
+  "1d3d9768fa0ea29d": ["Excluir layout ", ["name"]],
+  "1bc08692680354f4": "Não foi possível iniciar a conversa.",
+  "7638ce4be535c59f": "Selecione pelo menos dois modelos. As novas conversas compartilham este espaço de trabalho e exigem aprovação para alterações.",
+  "ad411ea5e8f521c7": "Nenhum modelo disponível.",
+  "ce23c904a15270db": ["Enviar aos modelos selecionados (", ["count"], ")"],
+  "17f44b1329eebea3": "Selecionar · Aprovar · Negar · Abrir",
+  "93add68cc0be73d4": "Chamadas de ferramentas recentes"
 }
