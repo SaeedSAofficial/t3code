@@ -8,6 +8,19 @@
 
 <p align="center">The open-source control plane for coding agents.</p>
 
+> **About this fork — my agentic builder window.**
+> This is how I want to use my agentic builder window: many agent chats on one screen, split side by side or top and bottom, the way terminal panes split in herdr.
+> The `split-chat-panes` branch adds that:
+>
+> - **Ctrl+Alt+D** splits right and **Ctrl+Alt+Shift+D** splits down, as many times as you like.
+> - Each pane is its own chat with its own message box.
+> - Drag a divider to resize; double-click it to make the panes equal again.
+> - **Ctrl+Alt+W** closes the focused pane and **Ctrl+Alt+Arrows** move between panes.
+> - The sidebar shows which pane each chat is open in.
+> - The layout stays the same after a restart.
+>
+> To use it in the desktop app, build `apps/web`, then choose **View → Use Custom Frontend…** and pick `apps/web/dist`.
+
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·
   <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
