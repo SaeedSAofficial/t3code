@@ -206,6 +206,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* Motion. drawer is the decelerating curve for surfaces that slide or pop in
      (composer context, pills). */
   --inset-shadow-control-highlight: 0 1px rgb(255 255 255 / 16%);
+  --inset-shadow-pane: inset 0 0 14px var(--warning);
   --inset-shadow-control-pressed: 0 1px rgb(0 0 0 / 8%);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
@@ -665,7 +666,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility pane-pulse {
   @media (prefers-reduced-motion: no-preference) {
-    animation: pane-pulse 1.8s ease-in-out infinite;
+    animation: pane-pulse 1.8s ease-in-out 3;
   }
 }
 @utility pane-progress {

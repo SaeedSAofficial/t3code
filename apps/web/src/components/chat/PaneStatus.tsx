@@ -180,11 +180,8 @@ function LivePaneEffects({ activity, focused }: { activity: PaneActivity; focuse
       {waiting && (
         <span
           data-pane-waiting={previous.since}
-          className={
-            previous.viewed
-              ? "hidden"
-              : "pane-pulse pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-2 ring-warning ring-inset inset-shadow-sm inset-shadow-warning/60"
-          }
+          hidden={previous.viewed}
+          className="pane-pulse pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-2 ring-warning ring-inset inset-shadow-pane inset-shadow-warning/50"
         />
       )}
       {activity.status === "working" && (

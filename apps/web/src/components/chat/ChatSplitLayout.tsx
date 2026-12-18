@@ -30,6 +30,7 @@ import { PaneShortcuts } from "./PaneShortcuts";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { isEditableFocused } from "../../lib/editableFocus";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { cn } from "../../lib/utils";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
@@ -93,9 +94,11 @@ function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => vo
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      const helpKey =
+        event.key === "?" && !event.ctrlKey && !event.altKey && !isEditableFocused(event.target);
       if (
-        !event.ctrlKey ||
-        (!event.altKey && (event.shiftKey || event.code !== "Digit0")) ||
+        (!helpKey &&
+          (!event.ctrlKey || (!event.altKey && (event.shiftKey || event.code !== "Digit0")))) ||
         event.metaKey ||
         event.defaultPrevented ||
         event.isComposing ||
@@ -108,10 +111,11 @@ function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => vo
       const store = useChatSplitStore.getState();
       const focused = store.focusedPaneId;
       let handled = true;
-      switch (event.code) {
+      switch (helpKey ? "Slash" : event.code) {
         case "Digit0":
           if (
             event.altKey ||
+            (listPaneLeaves(store.root).find((leaf) => leaf.id === focused)?.zoom ?? 100) === 100 ||
             !(
               event.target instanceof Element &&
               (event.target.closest("[data-chat-pane-id]") || event.target === document.body)
@@ -127,15 +131,20 @@ function useChatSplitShortcuts(enabled: boolean, showHelp: (open: boolean) => vo
           if (!event.repeat) store.toggleMaximize(focused);
           break;
         case "KeyJ": {
-          const candidates = Array.from(
+          const waiting = Array.from(
             document.querySelectorAll<HTMLElement>("[data-chat-split-root] [data-pane-waiting]"),
           ).toSorted((a, b) => Number(a.dataset.paneWaiting) - Number(b.dataset.paneWaiting));
-          for (const node of candidates) {
-            const id = node.closest<HTMLElement>("[data-chat-pane-id]")?.dataset.chatPaneId;
-            if (!id || id === focused) continue;
+          const current = waiting.findIndex(
+            (node) =>
+              node.closest<HTMLElement>("[data-chat-pane-id]")?.dataset.chatPaneId === focused,
+          );
+          const next =
+            waiting.find((node, index) => index !== current && !node.hidden) ??
+            waiting[(current + 1) % waiting.length];
+          const id = next?.closest<HTMLElement>("[data-chat-pane-id]")?.dataset.chatPaneId;
+          if (id && id !== focused) {
             store.focus(id);
             requestAnimationFrame(() => focusChatPaneContent(id));
-            break;
           }
           break;
         }
@@ -228,6 +237,10 @@ export function ChatSplitLayout(props: {
   const [help, showHelp] = useState(false);
   const maximized = useChatSplitStore((state) => state.maximized);
   useChatSplitShortcuts(props.enabled && !narrow, showHelp);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- navigation opens the route in main, which a maximized side pane can hide
+  useEffect(() => {
+    if (props.enabled && props.mainThreadKey) useChatSplitStore.getState().focus(MAIN_PANE_ID);
+  }, [props.enabled, props.mainThreadKey]);
   const [drag, setDrag] = useState<{ id: string; ratio: number } | null>(null);
   const { panes, handles } = layoutPanes(root, drag);
 
@@ -347,7 +360,7 @@ function PaneLeafView(props: {
     if (!node || !props.active || props.narrow) return;
     let percent = zoom;
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || event.shiftKey || event.deltaY === 0) return;
+      if (event.defaultPrevented || !event.ctrlKey || event.shiftKey || event.deltaY === 0) return;
       event.preventDefault();
       event.stopPropagation();
       const delta = event.deltaY * (event.deltaMode === 0 ? 1 : 16);
@@ -357,8 +370,8 @@ function PaneLeafView(props: {
       );
       useChatSplitStore.getState().setZoom(leaf.id, percent);
     };
-    node.addEventListener("wheel", wheel, { capture: true, passive: false });
-    return () => node.removeEventListener("wheel", wheel, true);
+    node.addEventListener("wheel", wheel, { passive: false });
+    return () => node.removeEventListener("wheel", wheel);
   }, [leaf.id, props.active, props.narrow, zoom]);
   const menu = async (event: ReactMouseEvent) => {
     if (

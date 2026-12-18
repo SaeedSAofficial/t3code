@@ -4039,7 +4039,9 @@ export default function ChatView(props: ChatViewProps) {
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
-            <PaneHeaderStatus />
+            <div className="mr-1 flex shrink-0 items-center gap-1 empty:hidden">
+              <PaneHeaderStatus />
+            </div>
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}

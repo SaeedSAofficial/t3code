@@ -280,10 +280,10 @@ export function startThreadNotifications(
         },
       });
       openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
-      if (!pane) return;
     }
     if (
-      (!pane && (!hasDesktopNotifications(mode) || visible)) ||
+      visible ||
+      (!pane && !hasDesktopNotifications(mode)) ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )

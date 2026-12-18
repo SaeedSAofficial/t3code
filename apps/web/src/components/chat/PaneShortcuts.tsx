@@ -20,7 +20,7 @@ export function PaneShortcuts({
     [gt`Zoom pane`, gt`Pinch or Ctrl+wheel`],
     [gt`Reset pane zoom`, "Ctrl+0"],
     [gt`Zoom app`, gt`Shift+pinch or Ctrl+= / −`],
-    [gt`Show shortcuts`, "Ctrl+Alt+/"],
+    [gt`Show shortcuts`, "? · Ctrl+Alt+/"],
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
