@@ -47,6 +47,10 @@ describe("DesktopEnvironment", () => {
         resourcesPath: "/install/resources",
       });
 
+      assert.equal(environment.displayName, "T3 Code Fork");
+      assert.equal(environment.appUserModelId, "com.saeedsa.t3codefork");
+      assert.equal(environment.stateDir, "/Users/alice/.t3-fork/userdata");
+      assert.equal(environment.appDataDirectory, "/Users/alice/AppData/Roaming/t3code-fork");
       assert.equal(environment.appRoot, "/install/resources/app.asar");
       assert.equal(environment.serverRoot, "/install/resources/server.asar");
       assert.equal(

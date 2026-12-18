@@ -344,6 +344,18 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
+      const fork = yield* createBuildConfig(
+        "win",
+        "nsis",
+        "0.0.33",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.equal(fork.productName, "T3 Code Fork");
+      assert.equal(fork.appId, "com.saeedsa.t3codefork");
+      assert.isNull(fork.publish);
       assert.isNull(preview.publish);
       assert.isNull(previewChannel.publish);
       assert.deepStrictEqual(release.publish, [
