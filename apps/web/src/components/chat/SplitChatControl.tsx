@@ -1,11 +1,14 @@
+import { parseThreadKey } from "@t3tools/client-runtime/state/entities";
+import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { Columns2Icon, Rows2Icon, LayoutGridIcon, MessagesSquareIcon } from "lucide-react";
+import { Columns2Icon, Rows2Icon, LayoutGridIcon, MessagesSquareIcon, XIcon } from "lucide-react";
 
 import { MAIN_PANE_ID, useChatSplitStore } from "../../chatSplitStore";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { buildThreadRouteParams } from "../../threadRoutes";
 
 /** Puts the keyboard in a split pane: its picker, else its composer, else the pane itself. */
 export function focusChatPaneContent(paneId: string) {
@@ -80,5 +83,41 @@ export function SplitChatControl({ paneId = MAIN_PANE_ID }: { readonly paneId?: 
         );
       })}
     </>
+  );
+}
+
+/** Closes a pane; when the main pane closes, its neighbour's chat opens in its place. */
+export function useClosePane() {
+  const navigate = useNavigate();
+  return (paneId: string) => {
+    const next = useChatSplitStore.getState().close(paneId);
+    const ref = next ? parseThreadKey(next) : null;
+    if (ref)
+      void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+    requestAnimationFrame(() => focusChatPaneContent(useChatSplitStore.getState().focusedPaneId));
+  };
+}
+
+export function ClosePaneButton({ paneId = MAIN_PANE_ID }: { readonly paneId?: string }) {
+  const gt = useGT();
+  const close = useClosePane();
+  const split = useChatSplitStore((state) => state.root.kind === "split");
+  if (!split) return null;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          variant="ghost-muted"
+          size={paneId === MAIN_PANE_ID ? "icon-sm" : "icon-xs"}
+          className="shrink-0 [-webkit-app-region:no-drag]"
+          aria-label={gt`Close pane`}
+          onClick={() => close(paneId)}
+        >
+          <XIcon />
+        </Button>
+      }
+      label={gt`Close pane (${{ shortcut: "Ctrl+Alt+W" }})`}
+      side="bottom"
+    />
   );
 }

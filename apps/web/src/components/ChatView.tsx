@@ -379,9 +379,7 @@ import {
 } from "./chat/PanelLayoutControls";
 import { PaneMeter } from "./chat/PaneTelemetry";
 import { PaneContext, PaneHeaderStatus } from "./chat/PaneStatus";
-import { ProjectMemory } from "./chat/ProjectMemory";
-import { DecisionTimer } from "./chat/DecisionTimer";
-import { SplitChatControl } from "./chat/SplitChatControl";
+import { ClosePaneButton, SplitChatControl } from "./chat/SplitChatControl";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -3975,18 +3973,8 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
-      {!poppedOut && !embedded && activeProject && (
-        <ProjectMemory
-          key={JSON.stringify([activeProject.environmentId, activeProject.id])}
-          environmentId={activeProject.environmentId}
-          projectId={activeProject.id}
-          cwd={activeProject.workspaceRoot}
-          paneId={currentPane?.id ?? "main"}
-          messages={timelineMessages}
-          run={runShellCommandStable}
-        />
-      )}
       {!poppedOut && <SplitChatControl paneId={currentPane?.id ?? "main"} />}
+      {!poppedOut && currentPane && <ClosePaneButton paneId={currentPane.id} />}
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );
@@ -4029,9 +4017,6 @@ export default function ChatView(props: ChatViewProps) {
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
-        {currentPane && !backgroundThread && (
-          <DecisionTimer answering={!!activePendingApproval || !!activePendingUserInput} />
-        )}
         {currentPane && <PaneMeter usage={activeContextWindow} />}
         {embedded ? null : (
           <header

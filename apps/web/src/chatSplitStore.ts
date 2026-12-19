@@ -168,7 +168,8 @@ interface ChatSplitState {
   swap: (firstId: string, secondId: string) => void;
   setZoom: (paneId: string, percent: number) => void;
   split: (paneId: string, direction: ChatPaneSplit["direction"]) => void;
-  close: (paneId: string) => void;
+  /** Closes a pane. Closing the main pane promotes a neighbour and returns its thread key to open. */
+  close: (paneId: string) => string | null;
   setThread: (paneId: string, threadKey: string | null) => void;
   resize: (splitId: string, ratio: number) => void;
   focus: (paneId: string) => void;
@@ -255,17 +256,39 @@ export const useChatSplitStore = create<ChatSplitState>()(
         if (root && root !== get().root) set({ root, focusedPaneId: id, maximized: false });
       },
       close: (paneId) => {
-        if (paneId === MAIN_PANE_ID) return;
         const { root, focusedPaneId } = get();
         const leaves = listPaneLeaves(root);
         const index = leaves.findIndex((leaf) => leaf.id === paneId);
-        if (index < 0) return;
+        if (index < 0 || root.kind === "leaf") return null;
+        if (paneId === MAIN_PANE_ID) {
+          const successor =
+            leaves.slice(index + 1).find((leaf) => leaf.threadKey !== null) ??
+            leaves
+              .slice(0, index)
+              .toReversed()
+              .find((leaf) => leaf.threadKey !== null);
+          if (!successor?.threadKey) return null;
+          const trimmed = updatePane(root, MAIN_PANE_ID, () => null) ?? MAIN_LEAF;
+          set({
+            maximized: false,
+            routeKey: successor.threadKey,
+            root:
+              updatePane(trimmed, successor.id, (node) => ({
+                ...node,
+                id: MAIN_PANE_ID,
+                threadKey: null,
+              })) ?? MAIN_LEAF,
+            focusedPaneId: MAIN_PANE_ID,
+          });
+          return successor.threadKey;
+        }
         set({
           maximized: false,
           root: updatePane(root, paneId, () => null) ?? MAIN_LEAF,
           focusedPaneId:
             focusedPaneId === paneId ? (leaves[index - 1]?.id ?? MAIN_PANE_ID) : focusedPaneId,
         });
+        return null;
       },
       setThread: (paneId, threadKey) => {
         if (

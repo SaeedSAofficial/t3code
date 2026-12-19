@@ -5,7 +5,8 @@ import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { readThreadShell } from "../../state/entities";
 import { useGT } from "gt-react";
-import { XIcon } from "lucide-react";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { PlusIcon } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -47,10 +48,13 @@ import { useThreadPopout } from "../../threadPopoutStore";
 import ChatView from "../ChatView";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { Input } from "../ui/input";
-import { Button } from "../ui/button";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-import { focusChatPaneContent, SplitChatControl } from "./SplitChatControl";
+import {
+  ClosePaneButton,
+  focusChatPaneContent,
+  SplitChatControl,
+  useClosePane,
+} from "./SplitChatControl";
 
 const MIN_PANE_FRACTION = 0.12;
 const PICKER_RESULT_LIMIT = 50;
@@ -96,6 +100,7 @@ function neighborPaneId(
 }
 
 function useChatSplitShortcuts(enabled: boolean) {
+  const closePane = useStableCallback(useClosePane());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register local layout shortcuts only while the chat route is interactive
   useEffect(() => {
     if (!enabled) return;
@@ -165,10 +170,7 @@ function useChatSplitShortcuts(enabled: boolean) {
           break;
         case "KeyW":
           if (!event.repeat) {
-            store.close(focused);
-            requestAnimationFrame(() =>
-              focusChatPaneContent(useChatSplitStore.getState().focusedPaneId),
-            );
+            closePane(focused);
           }
           break;
         case "ArrowLeft":
@@ -193,7 +195,7 @@ function useChatSplitShortcuts(enabled: boolean) {
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [enabled]);
+  }, [enabled, closePane]);
 }
 
 interface Bounds {
@@ -415,6 +417,7 @@ function PaneLeafView(props: {
   const focus = useChatSplitStore((state) => state.focus);
   const isMain = leaf.id === MAIN_PANE_ID;
   const gt = useGT();
+  const closePane = useClosePane();
   const hidden = props.maximized && !focused;
   const box = props.maximized && focused ? full : bounds;
   const topRight = box?.right === 1 && box.top === 0;
@@ -468,7 +471,7 @@ function PaneLeafView(props: {
           disabled: !bounds,
         },
         { id: "reset", label: gt`Reset pane zoom`, disabled: zoom === 100 },
-        { id: "close", label: gt`Close pane`, disabled: isMain, separatorBefore: true },
+        { id: "close", label: gt`Close pane`, separatorBefore: true },
       ] as const,
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
@@ -478,7 +481,7 @@ function PaneLeafView(props: {
     if (action === "row" || action === "column") store.split(leaf.id, action);
     if (action === "maximize") store.toggleMaximize(leaf.id);
     if (action === "reset") store.setZoom(leaf.id, 100);
-    if (action === "close") store.close(leaf.id);
+    if (action === "close") closePane(leaf.id);
     if (action)
       requestAnimationFrame(() => focusChatPaneContent(useChatSplitStore.getState().focusedPaneId));
   };
@@ -545,7 +548,6 @@ function PaneHeader(props: {
   readonly title: string;
   readonly trailing?: ReactNode;
 }) {
-  const gt = useGT();
   return (
     <div
       data-chat-header
@@ -556,25 +558,7 @@ function PaneHeader(props: {
       <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
       {props.trailing}
       <SplitChatControl paneId={props.paneId} />
-      <SharedTooltipTrigger
-        render={
-          <Button
-            variant="ghost-muted"
-            size="icon-xs"
-            aria-label={gt`Close pane`}
-            onClick={() => {
-              useChatSplitStore.getState().close(props.paneId);
-              requestAnimationFrame(() =>
-                focusChatPaneContent(useChatSplitStore.getState().focusedPaneId),
-              );
-            }}
-          >
-            <XIcon />
-          </Button>
-        }
-        label={gt`Close pane (${{ shortcut: "Ctrl+Alt+W" }})`}
-        side="bottom"
-      />
+      <ClosePaneButton paneId={props.paneId} />
     </div>
   );
 }
@@ -626,6 +610,7 @@ function PanePicker(props: {
 }) {
   const { paneId } = props;
   const gt = useGT();
+  const closePane = useClosePane();
   const shells = useVisibleThreadShells();
   const root = useChatSplitStore((state) => state.root);
   const setThread = useChatSplitStore((state) => state.setThread);
@@ -651,7 +636,8 @@ function PanePicker(props: {
     .toSorted((a, b) => b.shell.updatedAt.localeCompare(a.shell.updatedAt))
     .slice(0, PICKER_RESULT_LIMIT);
 
-  const clampedHighlight = Math.min(highlight, Math.max(0, results.length - 1));
+  // Row 0 is always "New chat"; existing chats follow.
+  const clampedHighlight = Math.min(highlight, results.length);
   const choose = (key: string) => {
     const existing =
       key === props.mainThreadKey
@@ -667,29 +653,27 @@ function PanePicker(props: {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      const next = Math.min(Math.max(0, clampedHighlight + step), Math.max(0, results.length - 1));
+      const next = Math.min(Math.max(0, clampedHighlight + step), results.length);
       setHighlight(next);
       listRef.current
         ?.querySelector<HTMLElement>(`[data-picker-index="${next}"]`)
         ?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const picked = results[clampedHighlight];
-      if (picked) choose(picked.key);
+      if (clampedHighlight === 0) props.newChat();
+      else {
+        const picked = results[clampedHighlight - 1];
+        if (picked) choose(picked.key);
+      }
     } else if (event.key === "Escape") {
       event.preventDefault();
-      useChatSplitStore.getState().close(paneId);
-      requestAnimationFrame(() => focusChatPaneContent(useChatSplitStore.getState().focusedPaneId));
+      closePane(paneId);
     }
   };
 
   return (
     <>
-      <PaneHeader
-        trailing={<Button size="xs" onClick={props.newChat}>{gt`New chat`}</Button>}
-        paneId={paneId}
-        title={gt`Open a chat in this pane`}
-      />
+      <PaneHeader paneId={paneId} title={gt`New chat or open one`} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 [zoom:var(--chat-pane-zoom)]">
         <Input
           data-chat-pane-picker-input
@@ -704,26 +688,44 @@ function PanePicker(props: {
           aria-label={gt`Search chats`}
         />
         <div ref={listRef} role="listbox" className="min-h-0 flex-1 overflow-y-auto">
+          <button
+            type="button"
+            role="option"
+            aria-selected={clampedHighlight === 0}
+            data-picker-index={0}
+            onPointerEnter={() => setHighlight(0)}
+            onClick={props.newChat}
+            className={cn(
+              "mb-1 flex h-9 w-full items-center gap-2 rounded-md border border-dashed border-border px-2 text-left text-sm font-medium",
+              clampedHighlight === 0 ? "bg-accent text-accent-foreground" : "",
+            )}
+          >
+            <PlusIcon className="size-4" />
+            {gt`New chat`}
+          </button>
           {results.length === 0 ? (
             <p className="px-2 py-3 text-xs text-muted-foreground">{gt`No chats match.`}</p>
           ) : (
-            results.map((result, index) => (
-              <button
-                key={result.key}
-                type="button"
-                role="option"
-                aria-selected={index === clampedHighlight}
-                data-picker-index={index}
-                onPointerEnter={() => setHighlight(index)}
-                onClick={() => choose(result.key)}
-                className={cn(
-                  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm",
-                  index === clampedHighlight ? "bg-accent text-accent-foreground" : "",
-                )}
-              >
-                <span className="min-w-0 flex-1 truncate">{result.shell.title}</span>
-              </button>
-            ))
+            results.map((result, i) => {
+              const index = i + 1;
+              return (
+                <button
+                  key={result.key}
+                  type="button"
+                  role="option"
+                  aria-selected={index === clampedHighlight}
+                  data-picker-index={index}
+                  onPointerEnter={() => setHighlight(index)}
+                  onClick={() => choose(result.key)}
+                  className={cn(
+                    "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm",
+                    index === clampedHighlight ? "bg-accent text-accent-foreground" : "",
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">{result.shell.title}</span>
+                </button>
+              );
+            })
           )}
         </div>
         <p className="shrink-0 text-2xs text-muted-foreground">

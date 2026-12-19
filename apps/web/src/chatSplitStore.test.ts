@@ -29,6 +29,21 @@ describe("chat split layout", () => {
     expect(routePane(root, right, key)).toEqual(state().root);
   });
 
+  it("closes side panes and the main pane, promoting a neighbour's chat", () => {
+    state().split(MAIN_PANE_ID, "row");
+    const right = state().focusedPaneId;
+    state().setThread(right, key);
+    expect(state().close(MAIN_PANE_ID)).toBe(key);
+    expect(state().root).toEqual(MAIN_LEAF);
+    expect(state().routeKey).toBe(key);
+
+    state().split(MAIN_PANE_ID, "row");
+    const empty = state().focusedPaneId;
+    expect(state().close(MAIN_PANE_ID)).toBeNull();
+    expect(state().close(empty)).toBeNull();
+    expect(state().root).toEqual(MAIN_LEAF);
+  });
+
   it("splits the focused chat, preserving the other pane and its size", () => {
     state().split(MAIN_PANE_ID, "row");
     const right = state().focusedPaneId;
