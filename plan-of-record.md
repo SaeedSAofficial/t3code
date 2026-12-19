@@ -1,4 +1,4 @@
-# Plan of record — T3 Code Fork
+﻿# Plan of record â€” T3 Code Fork
 
 Owner: Saeed. Changed only by Saeed's decision (logged in `docs/operations/decisions.md`).
 
@@ -8,16 +8,16 @@ Make T3 Code Fork Saeed's agentic builder window: many agents on one screen, the
 
 ## Phases
 
-| Phase | Scope                                                                                                                                                                                                                                                                      | Status                  |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| 0     | Split chat panes like terminal splits                                                                                                                                                                                                                                      | Done, installed         |
-| 1     | Pane status colors, amber glow, completion flash, alerts, Ctrl+Alt+J, per-pane and app zoom, maximize/swap, shortcut list, pane menu; own installer                                                                                                                        | Done, installed         |
-| 2     | Attention inbox, saved layouts, ask several agents (committed 8c0349b2); approval queue, token/cost meter, activity strip, Import sessions (uncommitted work in tree)                                                                                                      | Paused                  |
-| 2.5   | Pane fixes (Saeed, 19 Dec): every pane is a full "main" pane (same header, terminal, diff, composer; no side-pane limits); focusing or selecting a chat must never swap panes or leave "This chat is open in the main pane" placeholders; start a new chat inside any pane | Planned, before Phase 3 |
-| 3     | Saeed edition: sidebar usage meter (first), memory panel, working-memory status per pane, CoS brief home, command buttons, one-hour decision timer, handoff flow, lessons box                                                                                              | Planned                 |
-| 4     | Separate worktree per pane, review panel, pane templates, auto setup, fork a conversation                                                                                                                                                                                  | Planned                 |
-| 5     | Dashboard, Telegram alerts, daily spend, prompt library, voice input, theme colors                                                                                                                                                                                         | Planned                 |
-| 6     | Cloud hand-off, agents opening helper panes, weekly upstream sync                                                                                                                                                                                                          | Planned                 |
+| Phase | Scope                                                                                                                                                                                                                                                                      | Status          |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 0     | Split chat panes like terminal splits                                                                                                                                                                                                                                      | Done, installed |
+| 1     | Pane status colors, amber glow, completion flash, alerts, Ctrl+Alt+J, per-pane and app zoom, maximize/swap, shortcut list, pane menu; own installer                                                                                                                        | Done, installed |
+| 2     | Attention inbox, saved layouts, ask several agents (committed 8c0349b2); approval queue, token/cost meter, activity strip, Import sessions (uncommitted work in tree)                                                                                                      | Done            |
+| 2.5   | Pane fixes (Saeed, 19 Dec): every pane is a full "main" pane (same header, terminal, diff, composer; no side-pane limits); focusing or selecting a chat must never swap panes or leave "This chat is open in the main pane" placeholders; start a new chat inside any pane | Done            |
+| 3     | Saeed edition: sidebar usage meter (first), memory panel, working-memory status per pane, CoS brief home, command buttons, one-hour decision timer, handoff flow, lessons box                                                                                              | Planned         |
+| 4     | Separate worktree per pane, review panel, pane templates, auto setup, fork a conversation                                                                                                                                                                                  | Planned         |
+| 5     | Dashboard, Telegram alerts, daily spend, prompt library, voice input, theme colors                                                                                                                                                                                         | Planned         |
+| 6     | Cloud hand-off, agents opening helper panes, weekly upstream sync                                                                                                                                                                                                          | Planned         |
 
 ## Rules
 
