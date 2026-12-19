@@ -23547,5 +23547,16 @@
   "ad411ea5e8f521c7": "Keine Modelle verfügbar.",
   "ce23c904a15270db": ["An ausgewählte Modelle senden (", ["count"], ")"],
   "17f44b1329eebea3": "Auswählen · Genehmigen · Ablehnen · Öffnen",
-  "93add68cc0be73d4": "Letzte Toolaufrufe"
+  "93add68cc0be73d4": "Letzte Toolaufrufe",
+  "d31a3fff7f3ffd7c": "Sitzungen importieren",
+  "25d23553060aaaf8": "Kopiere eine Unterhaltung aus Claude Code oder Codex in ihr Projekt. Das Original bleibt unver?ndert.",
+  "93bb658aa2ffef3b": "Verbinde dich mit einem Rechner, auf dem du Threads starten darfst.",
+  "739f4faa98a3c2fd": "Import fehlgeschlagen. Aktualisiere die Liste und versuche es erneut.",
+  "dc55130f09b1f61c": "Deine n?chste Nachricht startet eine neue Sitzung mit dem importierten Verlauf.",
+  "3edce43a1013c875": "Neuere",
+  "49907284853c4fab": "?ltere",
+  "244ae172ce6eb204": "Sitzungen konnten nicht aufgelistet werden.",
+  "9d8e65a6c35f092b": "Sitzungen werden gesucht?",
+  "ae0c1848712eb6a0": "Keine Sitzungen gefunden.",
+  "fbecd088fa73cff9": "Importieren"
 }

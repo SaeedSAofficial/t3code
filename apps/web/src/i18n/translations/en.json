@@ -23177,5 +23177,16 @@
   "ad411ea5e8f521c7": "No available models.",
   "ce23c904a15270db": ["Send to selected models (", ["count"], ")"],
   "17f44b1329eebea3": "Select · Approve · Deny · Open",
-  "93add68cc0be73d4": "Recent tool calls"
+  "93add68cc0be73d4": "Recent tool calls",
+  "d31a3fff7f3ffd7c": "Import sessions",
+  "25d23553060aaaf8": "Copy a Claude Code or Codex conversation into its project. The original stays unchanged.",
+  "93bb658aa2ffef3b": "Connect to a machine with permission to start threads.",
+  "739f4faa98a3c2fd": "Could not import this session. Refresh and try again.",
+  "dc55130f09b1f61c": "Your next message starts a new session with the imported history.",
+  "3edce43a1013c875": "Newer",
+  "49907284853c4fab": "Older",
+  "244ae172ce6eb204": "Could not list sessions.",
+  "9d8e65a6c35f092b": "Scanning sessions…",
+  "ae0c1848712eb6a0": "No sessions found.",
+  "fbecd088fa73cff9": "Import"
 }

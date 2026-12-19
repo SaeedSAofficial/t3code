@@ -316,6 +316,107 @@ const awaitGateReader = (gatePath: string) =>
   );
 
 it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
+  it.effect(
+    "previews CLI prompts and imports only the selected old session, leaving both files intact",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const fs = yield* FileSystem.FileSystem;
+        const claudeHomePath = yield* makeTempDir("t3code-claude-home-");
+        const codexHomePath = yield* makeTempDir("t3code-codex-home-");
+        const workspace = yield* makeTempDir("t3code-workspace-");
+        const claude = path.join(claudeHomePath, "projects", "-slug", "a.jsonl");
+        const codex = path.join(
+          codexHomePath,
+          "sessions",
+          "2025",
+          "01",
+          "02",
+          "rollout-test.jsonl",
+        );
+        const records = [
+          {
+            filePath: claude,
+            contents: [
+              {
+                type: "user",
+                cwd: workspace,
+                sessionId: "a",
+                isMeta: true,
+                message: { role: "user", content: "hidden" },
+              },
+              {
+                type: "user",
+                cwd: workspace,
+                sessionId: "a",
+                message: { role: "user", content: [{ type: "text", text: "Claude prompt" }] },
+              },
+              { type: "assistant", message: { role: "assistant", content: "Claude reply" } },
+            ]
+              .map((record) => encodeTranscriptRecord(record))
+              .join("\n"),
+            mtimeMs: 1000000,
+          },
+          {
+            filePath: codex,
+            contents:
+              codexRolloutLine(workspace) +
+              [
+                { type: "event_msg", payload: { type: "user_message", message: "Codex prompt" } },
+                {
+                  type: "response_item",
+                  payload: {
+                    type: "message",
+                    role: "assistant",
+                    content: [{ type: "output_text", text: "Codex reply" }],
+                  },
+                },
+              ]
+                .map((record) => encodeTranscriptRecord(record))
+                .join("\n"),
+            mtimeMs: 2000000,
+          },
+        ];
+        for (const record of records) yield* writeTranscript(record);
+        yield* TestClock.setTime(Date.parse("2026-01-01T00:00:00Z"));
+        const scanner = yield* AgentSessionScanner.AgentSessionScanner.pipe(
+          Effect.provide(
+            layerScannerTest({
+              claudeHomePath,
+              codexHomePath,
+              importedWorkspaceRoots: [workspace],
+            }),
+          ),
+        );
+        const { sessions } = yield* scanner.list({ offset: 0 });
+        expect(sessions.map((s) => [s.provider, s.firstPrompt, s.path])).toEqual([
+          ["codex", "Codex prompt", workspace],
+          ["claudeAgent", "Claude prompt", workspace],
+        ]);
+        for (const session of sessions) {
+          const outcomes = yield* scanner
+            .recentThreads(workspace, [], session.selection)
+            .pipe(Stream.runCollect);
+          expect(outcomes).toMatchObject([
+            {
+              _tag: "Importable",
+              thread: { messages: [{ text: session.firstPrompt }, { role: "assistant" }] },
+            },
+          ]);
+        }
+        expect(
+          yield* scanner
+            .recentThreads(workspace, [], {
+              ...sessions[0]!.selection,
+              filePath: path.join(workspace, "untrusted.jsonl"),
+            })
+            .pipe(Stream.runCollect),
+        ).toEqual([]);
+        for (const record of records)
+          expect(yield* fs.readFileString(record.filePath)).toBe(record.contents);
+      }),
+  );
+
   describe("scan", () => {
     it.effect("reads Claude project cwds from transcripts, newest first", () =>
       Effect.gen(function* () {
@@ -695,7 +796,14 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
         const links = yield* makeTempDir("t3code-workspace-links-");
         const unknown = yield* makeTempDir("t3code-workspace-unknown-");
         yield* fileSystem.makeDirectory(path.join(configBaseDir, "state-repo"));
-        yield* fileSystem.symlink(path.join(configBaseDir, "state-repo"), path.join(links, "repo"));
+        const target = path.join(configBaseDir, "state-repo");
+        const link = path.join(links, "repo");
+        // Windows directory junctions work without the symlink privilege.
+        if (HostProcess.Platform.defaultValue() === "win32") {
+          yield* Effect.promise(() => NodeFS.promises.symlink(target, link, "junction"));
+        } else {
+          yield* fileSystem.symlink(target, link);
+        }
         const hiddenCheckouts: Array<string> = [];
         for (const [main, config] of [
           [unknown, null],

@@ -304,7 +304,8 @@ export function ChatSplitLayout(props: {
       ))}
       {props.enabled &&
         !narrow &&
-        panel && panel !== "import" &&
+        panel &&
+        panel !== "import" &&
         (panel === "help" ? (
           <PaneShortcuts open onOpenChange={() => showPanel(null)} />
         ) : (

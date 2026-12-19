@@ -23584,5 +23584,16 @@
   "ad411ea5e8f521c7": "Aucun modèle disponible.",
   "ce23c904a15270db": ["Envoyer aux modèles sélectionnés (", ["count"], ")"],
   "17f44b1329eebea3": "Sélectionner · Approuver · Refuser · Ouvrir",
-  "93add68cc0be73d4": "Appels d’outils récents"
+  "93add68cc0be73d4": "Appels d’outils récents",
+  "d31a3fff7f3ffd7c": "Importer des sessions",
+  "25d23553060aaaf8": "Copiez une conversation Claude Code ou Codex dans son projet. L?original reste intact.",
+  "93bb658aa2ffef3b": "Connectez-vous ? une machine o? vous pouvez d?marrer des fils.",
+  "739f4faa98a3c2fd": "Impossible d?importer cette session. Actualisez la liste et r?essayez.",
+  "dc55130f09b1f61c": "Votre prochain message lancera une nouvelle session avec l?historique import?.",
+  "3edce43a1013c875": "Plus r?centes",
+  "49907284853c4fab": "Plus anciennes",
+  "244ae172ce6eb204": "Impossible de lister les sessions.",
+  "9d8e65a6c35f092b": "Recherche de sessions?",
+  "ae0c1848712eb6a0": "Aucune session trouv?e.",
+  "fbecd088fa73cff9": "Importer"
 }

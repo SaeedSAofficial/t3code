@@ -281,11 +281,92 @@ const makeImporter = Effect.fn(function* (
   );
   const importer = Context.get(context, AgentSessionImporter.AgentSessionImporter);
   return {
+    copy: importer.copySession,
     run: importer.importRecentAgentThreads({ projectId }),
     importNativeHistory: importer.importNativeHistory,
     published,
   };
 });
+
+it.effect("continues an imported CLI session on a native fork without owning its source", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const ids = yield* IdAllocator.IdAllocatorV2;
+    const source = candidate(
+      CLAUDE_MODEL_SELECTION,
+      "020e7f00-dce6-406b-8ec6-ed90498945d6",
+      "claudeAgent",
+    );
+    const nativeThreadId = "020e7f00-dce6-406b-8ec6-ed90498945d7";
+    const adapter = {
+      openSession: () =>
+        Effect.succeed({
+          forkThread: (input: ProviderAdapter.ProviderAdapterV2ForkThreadInput) => {
+            const original = input.sourceProviderThread;
+            expect(input.preserveSource).toBe(true);
+            expect(original.nativeThreadRef?.nativeId).toBe(source.source.providerSessionId);
+            return Effect.succeed({
+              ...original,
+              id: ids.derive.providerThread({
+                driver: original.driver,
+                providerInstanceId: original.providerInstanceId,
+                nativeThreadId,
+              }),
+              nativeThreadRef: {
+                driver: original.driver,
+                nativeId: nativeThreadId,
+                strength: "strong" as const,
+              },
+            });
+          },
+        } satisfies Pick<ProviderAdapter.ProviderAdapterV2SessionRuntime, "forkThread">),
+    } as unknown as ProviderAdapter.ProviderAdapterV2["Service"];
+    const importer = yield* makeImporter([source], Effect.void, () => Effect.succeed(adapter));
+    const result = yield* importer.copy({
+      projectId,
+      expectedWorkspaceRoot: "/workspace/project",
+      selection: source.source,
+    });
+    expect(result.continuation).toBe("fork");
+    const records = yield* projections.getThreadRecords(result.threadId!, ["providerThreads"]);
+    expect(records.providerThreads).toMatchObject([
+      { nativeThreadRef: { nativeId: nativeThreadId } },
+    ]);
+    expect(records.thread.activeProviderThreadId).toBe(records.providerThreads[0]?.id);
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
+it.effect(
+  "copies run-less history once and never binds the source when a native fork is unavailable",
+  () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
+      const session = candidate(CODEX_MODEL_SELECTION, "offline");
+      const importer = yield* makeImporter([session]);
+      const input = {
+        projectId,
+        expectedWorkspaceRoot: "/workspace/project",
+        selection: session.source,
+      };
+      const { threadId, continuation } = yield* importer.copy(input);
+      expect(continuation).toBe("context");
+      expect(threadId).not.toBeNull();
+      const records = yield* projections.getThreadRecords(threadId!, [
+        "messages",
+        "providerThreads",
+      ]);
+      expect(records.thread).toMatchObject({
+        historyOrigin: "v1_import",
+        activeProviderThreadId: null,
+        runtimeMode: "approval-required",
+      });
+      expect(records.messages.map((m) => m.text)).toEqual(["Fix it", "Fixed"]);
+      expect(records.providerThreads).toEqual([]);
+      expect(yield* runtimes.getByThreadId({ threadId: threadId! })).toEqual(Option.none());
+      expect(yield* importer.copy(input)).toEqual({ threadId, continuation: "existing" });
+    }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
 
 it.effect(
   "ignores owned sessions, including archived and deleted threads, but imports other instances and unowned sessions",

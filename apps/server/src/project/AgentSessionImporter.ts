@@ -14,6 +14,8 @@ import {
   ThreadId,
   TurnItemId,
   type AgentSessionImportInput,
+  type AgentSessionCopyInput,
+  type AgentSessionCopyResult,
   type AgentSessionImportResult,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
@@ -21,6 +23,7 @@ import {
 } from "@t3tools/contracts";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -154,8 +157,10 @@ const make = Effect.gen(function* () {
   const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const ceiling = settingsService.managedPolicy?.limits?.maxRuntimeMode;
-  const importRecentAgentThreads = Effect.fn("importRecentAgentThreadsV2")(function* (
+  const copyLocks = yield* KeyedLock.make<string>();
+  const importThreads = Effect.fn("AgentSessionImporter.importThreads")(function* (
     input: AgentSessionImportInput,
+    copy?: AgentSessionCopyInput,
   ) {
     const project = yield* projects.getById(input.projectId).pipe(
       Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-projects", cause })),
@@ -176,8 +181,9 @@ const make = Effect.gen(function* () {
     }
     // Imports run in full access, except under a policy ceiling: then in the project's default,
     // which the policy keeps under it, so imported threads never sit above the ceiling.
-    const runtimeMode =
-      ceiling === undefined
+    const runtimeMode = copy
+      ? "approval-required"
+      : ceiling === undefined
         ? DEFAULT_RUNTIME_MODE
         : yield* settingsService.getSettings.pipe(
             Effect.mapError(
@@ -189,13 +195,15 @@ const make = Effect.gen(function* () {
               return isRuntimeModeAbove(mode, ceiling) ? ceiling : mode;
             }),
           );
-    const runtimeRows = yield* runtimes
-      .list()
-      .pipe(
-        Effect.mapError(
-          (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
-        ),
-      );
+    const runtimeRows = copy
+      ? []
+      : yield* runtimes
+          .list()
+          .pipe(
+            Effect.mapError(
+              (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
+            ),
+          );
     // The thread's project owns its transcripts: a linked worktree import records the worktree as cwd.
     // A deleted thread's transcripts are not imported any more, so the scan reads them again.
     const completedSources = (yield* Effect.forEach(runtimeRows, (runtime) => {
@@ -214,7 +222,12 @@ const make = Effect.gen(function* () {
         ),
       );
     })).flat();
-    const outcomes = scanner.recentThreads(project.workspaceRoot, completedSources);
+    const outcomes = scanner.recentThreads(
+      project.workspaceRoot,
+      completedSources,
+      copy?.selection,
+    );
+    let continuation: AgentSessionCopyResult["continuation"] = "existing";
     const importedThreadIds = new Set<ThreadId>();
     let importedCount = 0;
     let skippedCount = 0;
@@ -227,7 +240,9 @@ const make = Effect.gen(function* () {
         }
         const source = outcome.source;
         const threadId = ThreadId.make(
-          `import:${source.providerInstanceId}:${source.providerSessionId}`,
+          copy
+            ? `session-copy:${encodeURIComponent(source.providerInstanceId)}:${encodeURIComponent(source.providerSessionId)}`
+            : `import:${source.providerInstanceId}:${source.providerSessionId}`,
         );
         if (outcome._tag === "AlreadyImported") {
           importedThreadIds.add(threadId);
@@ -243,6 +258,7 @@ const make = Effect.gen(function* () {
         const imported = yield* Effect.gen(function* () {
           const thread = outcome.thread;
           if (
+            !copy &&
             thread.source === "claudeAgent" &&
             !CLAUDE_SESSION_ID_PATTERN.test(thread.providerSessionId)
           ) {
@@ -286,6 +302,10 @@ const make = Effect.gen(function* () {
             }
           }
           if (Option.isSome(existing) && existing.value.thread.deletedAt === null) {
+            if (copy) {
+              importedThreadIds.add(threadId);
+              return null;
+            }
             // A transcript can change after the import. A thread without runs holds only
             // imported history, so it takes the changed messages; record the transcript
             // only once the thread holds exactly its messages.
@@ -394,7 +414,7 @@ const make = Effect.gen(function* () {
             lastVisitedAt: null,
             deletedAt: null,
           };
-          const providerThread: OrchestrationV2ProviderThread = {
+          const original: OrchestrationV2ProviderThread = {
             id: providerThreadId,
             driver,
             providerInstanceId: thread.providerInstanceId,
@@ -417,14 +437,59 @@ const make = Effect.gen(function* () {
             updatedAt,
           };
 
-          const events: ReadonlyArray<OrchestrationV2DomainEvent> = [
+          // A direct resume would append to the CLI transcript. Bind only a distinct native fork.
+          const providerThread = !copy
+            ? original
+            : yield* Effect.gen(function* () {
+                if (!CLAUDE_SESSION_ID_PATTERN.test(nativeThreadId)) return null;
+                const adapter = yield* registry.get(thread.providerInstanceId);
+                const providerSessionId = yield* idAllocator.allocate.providerSession({
+                  providerInstanceId: thread.providerInstanceId,
+                  threadId,
+                });
+                const runtimePolicy = {
+                  runtimeMode,
+                  interactionMode: appThread.interactionMode,
+                  cwd: appThread.worktreePath ?? project.workspaceRoot,
+                };
+                const session = yield* adapter.openSession({
+                  threadId,
+                  providerSessionId,
+                  modelSelection: appThread.modelSelection,
+                  runtimePolicy,
+                });
+                const fork = yield* session.forkThread({
+                  sourceProviderThread: original,
+                  targetThreadId: threadId,
+                  modelSelection: appThread.modelSelection,
+                  runtimePolicy,
+                  preserveSource: true,
+                });
+                if (
+                  !fork.nativeThreadRef?.nativeId ||
+                  fork.nativeThreadRef.nativeId === nativeThreadId
+                )
+                  return null;
+                return { ...fork, providerSessionId: null, forkedFrom: null };
+              }).pipe(
+                Effect.timeout("20 seconds"),
+                Effect.scoped,
+                Effect.orElseSucceed(() => null),
+              );
+          if (copy) continuation = providerThread ? "fork" : "context";
+          const ownership = providerThread ? { unlessNativeThreadOwned: providerThread } : {};
+          const events: Array<OrchestrationV2DomainEvent> = [
             {
               id: EventId.make(`${IMPORT_EVENT_PREFIX}:thread:${threadId}:created`),
               type: "thread.created",
               threadId,
               providerInstanceId: thread.providerInstanceId,
               occurredAt: createdAt,
-              payload: appThread,
+              payload: {
+                ...appThread,
+                activeProviderThreadId: providerThread?.id ?? null,
+                ...(copy ? { settledOverride: null, settledAt: null } : {}),
+              },
             },
             ...(thread.omittedMessageCount > 0
               ? [
@@ -438,20 +503,21 @@ const make = Effect.gen(function* () {
             ...thread.messages.flatMap((message, index) =>
               messageEvents({ threadId, index, message }),
             ),
-            {
-              id: EventId.make(`${IMPORT_EVENT_PREFIX}:provider-thread:${providerThreadId}`),
+          ];
+          if (providerThread)
+            events.push({
+              id: EventId.make(`${IMPORT_EVENT_PREFIX}:provider-thread:${providerThread.id}`),
               type: "provider-thread.updated",
               threadId,
               driver,
               providerInstanceId: thread.providerInstanceId,
               occurredAt: updatedAt,
               payload: providerThread,
-            },
-          ];
+            });
           // A deleted thread comes back as its transcript alone. Finish its purge, then create
           // it again in the tombstone: clients reload a thread whose replay holds a creation.
           const committed = Option.isNone(existing)
-            ? yield* eventSink.write({ unlessNativeThreadOwned: providerThread, events })
+            ? yield* eventSink.write({ ...ownership, events })
             : yield* threadCommands.withLock(
                 threadId,
                 Effect.gen(function* () {
@@ -468,7 +534,7 @@ const make = Effect.gen(function* () {
                   }
                   // The tombstone keeps the first import's creation event, and its id with it.
                   return yield* eventSink.write({
-                    unlessNativeThreadOwned: providerThread,
+                    ...ownership,
                     events: yield* Effect.forEach(events, (event) =>
                       Effect.map(idAllocator.allocate.event({ threadId }), (id) => ({
                         ...event,
@@ -480,6 +546,7 @@ const make = Effect.gen(function* () {
               );
           if (committed === null) return false;
           if (committed.length === 0) return null;
+          if (copy) return true;
           yield* persistRuntime;
           yield* runtimes.recordImportedTranscript({ threadId, source });
           return true;
@@ -501,7 +568,27 @@ const make = Effect.gen(function* () {
       }),
     );
 
-    return { importedCount, skippedCount } satisfies AgentSessionImportResult;
+    return {
+      importedCount,
+      skippedCount,
+      threadId: [...importedThreadIds][0] ?? null,
+      continuation,
+    };
+  });
+  const importRecentAgentThreads = Effect.fn("AgentSessionImporter.importRecentAgentThreads")(
+    function* (input: AgentSessionImportInput) {
+      const { importedCount, skippedCount } = yield* importThreads(input);
+      return { importedCount, skippedCount } satisfies AgentSessionImportResult;
+    },
+  );
+  const copySession = Effect.fn("AgentSessionImporter.copySession")(function* (
+    input: AgentSessionCopyInput,
+  ) {
+    const { threadId, continuation } = yield* copyLocks.withLock(
+      `${input.selection.providerInstanceId}\0${input.selection.providerSessionId}`,
+      importThreads(input, input),
+    );
+    return { threadId, continuation } satisfies AgentSessionCopyResult;
   });
 
   /**
@@ -602,7 +689,7 @@ const make = Effect.gen(function* () {
     return yield* commit(messages);
   });
 
-  return { importRecentAgentThreads, importNativeHistory };
+  return { importRecentAgentThreads, importNativeHistory, copySession };
 });
 
 type AgentSessionImporterShape = Effect.Success<typeof make>;

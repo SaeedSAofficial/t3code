@@ -23485,5 +23485,16 @@
   "ad411ea5e8f521c7": "Nenhum modelo disponível.",
   "ce23c904a15270db": ["Enviar aos modelos selecionados (", ["count"], ")"],
   "17f44b1329eebea3": "Selecionar · Aprovar · Negar · Abrir",
-  "93add68cc0be73d4": "Chamadas de ferramentas recentes"
+  "93add68cc0be73d4": "Chamadas de ferramentas recentes",
+  "d31a3fff7f3ffd7c": "Importar sess?es",
+  "25d23553060aaaf8": "Copie uma conversa do Claude Code ou Codex para o projeto correspondente. O original permanece intacto.",
+  "93bb658aa2ffef3b": "Conecte-se a uma m?quina com permiss?o para iniciar conversas.",
+  "739f4faa98a3c2fd": "N?o foi poss?vel importar esta sess?o. Atualize e tente novamente.",
+  "dc55130f09b1f61c": "Sua pr?xima mensagem iniciar? uma nova sess?o com o hist?rico importado.",
+  "3edce43a1013c875": "Mais recentes",
+  "49907284853c4fab": "Mais antigas",
+  "244ae172ce6eb204": "N?o foi poss?vel listar as sess?es.",
+  "9d8e65a6c35f092b": "Procurando sess?es?",
+  "ae0c1848712eb6a0": "Nenhuma sess?o encontrada.",
+  "fbecd088fa73cff9": "Importar"
 }

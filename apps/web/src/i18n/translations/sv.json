@@ -23318,5 +23318,16 @@
   "ad411ea5e8f521c7": "Inga tillgängliga modeller.",
   "ce23c904a15270db": ["Skicka till valda modeller (", ["count"], ")"],
   "17f44b1329eebea3": "Välj · Godkänn · Neka · Öppna",
-  "93add68cc0be73d4": "Senaste verktygsanrop"
+  "93add68cc0be73d4": "Senaste verktygsanrop",
+  "d31a3fff7f3ffd7c": "Importera sessioner",
+  "25d23553060aaaf8": "Kopiera en konversation fr?n Claude Code eller Codex till dess projekt. Originalet f?rblir of?r?ndrat.",
+  "93bb658aa2ffef3b": "Anslut till en dator d?r du f?r starta tr?dar.",
+  "739f4faa98a3c2fd": "Det gick inte att importera sessionen. Uppdatera och f?rs?k igen.",
+  "dc55130f09b1f61c": "Ditt n?sta meddelande startar en ny session med den importerade historiken.",
+  "3edce43a1013c875": "Nyare",
+  "49907284853c4fab": "?ldre",
+  "244ae172ce6eb204": "Det gick inte att lista sessioner.",
+  "9d8e65a6c35f092b": "S?ker efter sessioner?",
+  "ae0c1848712eb6a0": "Inga sessioner hittades.",
+  "fbecd088fa73cff9": "Importera"
 }

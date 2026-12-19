@@ -23477,5 +23477,16 @@
   "ad411ea5e8f521c7": "No hay modelos disponibles.",
   "ce23c904a15270db": ["Enviar a los modelos seleccionados (", ["count"], ")"],
   "17f44b1329eebea3": "Seleccionar · Aprobar · Denegar · Abrir",
-  "93add68cc0be73d4": "Llamadas recientes a herramientas"
+  "93add68cc0be73d4": "Llamadas recientes a herramientas",
+  "d31a3fff7f3ffd7c": "Importar sesiones",
+  "25d23553060aaaf8": "Copia una conversaci?n de Claude Code o Codex a su proyecto. El original no cambia.",
+  "93bb658aa2ffef3b": "Con?ctate a un equipo donde puedas iniciar hilos.",
+  "739f4faa98a3c2fd": "No se pudo importar esta sesi?n. Actualiza la lista y vuelve a intentarlo.",
+  "dc55130f09b1f61c": "Tu siguiente mensaje iniciar? una sesi?n nueva con el historial importado.",
+  "3edce43a1013c875": "M?s recientes",
+  "49907284853c4fab": "Anteriores",
+  "244ae172ce6eb204": "No se pudieron listar las sesiones.",
+  "9d8e65a6c35f092b": "Buscando sesiones?",
+  "ae0c1848712eb6a0": "No se encontraron sesiones.",
+  "fbecd088fa73cff9": "Importar"
 }

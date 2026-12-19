@@ -14,6 +14,10 @@ import {
   type AgentSessionProjectCandidate,
   type AgentSessionProjectGit,
   type AgentSessionScanResult,
+  type AgentSessionListInput,
+  type AgentSessionListResult,
+  type AgentSessionSelection,
+  type AgentSessionSummary,
   type ProviderInstanceConfig,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -254,10 +258,14 @@ export type AgentSessionRecentThread =
 export class AgentSessionScanner extends Context.Service<
   AgentSessionScanner,
   {
+    readonly list: (
+      input: AgentSessionListInput,
+    ) => Effect.Effect<AgentSessionListResult, AgentSessionScanError>;
     readonly scan: Effect.Effect<AgentSessionScanResult, AgentSessionScanError>;
     readonly recentThreads: (
       workspaceRoot: string,
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
+      selection?: AgentSessionSelection,
     ) => Stream.Stream<AgentSessionRecentThread, AgentSessionScanError>;
   }
 >()("t3/project/AgentSessionScanner") {}
@@ -2126,9 +2134,10 @@ export const make = Effect.gen(function* () {
 
   let cachedCandidates: Effect.Success<ReturnType<typeof collectCandidates>> | null = null;
 
-  const scan: AgentSessionScanner["Service"]["scan"] = Effect.gen(function* () {
-    cachedCandidates = yield* collectCandidates();
-    const { candidates: raw, truncated } = cachedCandidates;
+  const collectProjects = Effect.fn("AgentSessionScanner.collectProjects")(function* () {
+    const collected = yield* collectCandidates();
+    cachedCandidates = collected;
+    const { candidates: raw, truncated } = collected;
 
     const merged = new Map<
       string,
@@ -2217,6 +2226,11 @@ export const make = Effect.gen(function* () {
       return right.lastActiveAt.localeCompare(left.lastActiveAt);
     });
 
+    return { candidates, raw, directoryProjects, importedProjectsByRoot, truncated };
+  });
+
+  const scan: AgentSessionScanner["Service"]["scan"] = Effect.gen(function* () {
+    const { candidates, truncated } = yield* collectProjects();
     return {
       candidates,
       scannedAt: DateTime.formatIso(yield* DateTime.now),
@@ -2224,9 +2238,94 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  const readPreview = Effect.fn("AgentSessionScanner.readPreview")(
+    function* (candidate: RawCandidate, filePath: string, mtimeMs: number) {
+      const file = yield* fileSystem.open(filePath, { flag: "r" });
+      const read = yield* transcriptChunkReader(file, filePath);
+      const decoder = new TextDecoder();
+      let contents = "";
+      let bytes = 0;
+      // Stop at a bounded prefix even when a session starts with a large attachment.
+      while (bytes < MAX_TRANSCRIPT_SCAN_BYTES) {
+        const chunk = yield* read(TRANSCRIPT_PREFIX_BYTES);
+        if (Option.isNone(chunk)) break;
+        bytes += chunk.value.byteLength;
+        contents += decoder.decode(chunk.value, { stream: true });
+        if (
+          bytes >= 128 * 1024 &&
+          contents.includes(candidate.source === "codex" ? '"user_message"' : '"user"')
+        )
+          break;
+      }
+      return parseAgentSessionTranscript({
+        source: candidate.source,
+        providerInstanceId: candidate.providerInstanceId,
+        fallbackSessionId: path.basename(filePath, ".jsonl"),
+        lastActiveAtMs: mtimeMs,
+        contents: contents + decoder.decode(),
+      });
+    },
+    (effect) =>
+      effect.pipe(
+        Effect.scoped,
+        Effect.orElseSucceed(() => null),
+      ),
+  );
+
+  const list = Effect.fn("AgentSessionScanner.list")(function* ({ offset }: AgentSessionListInput) {
+    const { raw, directoryProjects, importedProjectsByRoot, truncated } = yield* collectProjects();
+    const files = raw
+      .flatMap((candidate) => {
+        const directory = expandHomePath(candidate.cwd.trim(), homeDir);
+        const project = directoryProjects.get(path.resolve(directory));
+        if (!path.isAbsolute(directory) || !project || candidate.source === "pi") return [];
+        const existing = importedProjectsByRoot.get(project.key);
+        return candidate.transcripts.flatMap(({ filePath, mtimeMs }) =>
+          mtimeMs === null
+            ? []
+            : [
+                {
+                  candidate,
+                  filePath,
+                  mtimeMs,
+                  root: existing?.workspaceRoot ?? project.path,
+                  projectId: existing?.id,
+                },
+              ],
+        );
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs || a.filePath.localeCompare(b.filePath));
+    const page = files.slice(offset, offset + 50);
+    const sessions: AgentSessionSummary[] = [];
+    for (const { candidate, filePath, mtimeMs, root, projectId } of page) {
+      if (candidate.source === "pi") continue;
+      const preview = yield* readPreview(candidate, filePath, mtimeMs);
+      const prompt = preview?.messages.find((message) => message.role === "user");
+      if (!prompt || !preview) continue;
+      sessions.push({
+        selection: {
+          providerInstanceId: candidate.providerInstanceId,
+          providerSessionId: preview.providerSessionId,
+          filePath,
+        },
+        provider: candidate.source,
+        path: root,
+        projectId,
+        firstPrompt: prompt.text.trim().slice(0, 320),
+        updatedAt: preview.updatedAt,
+      });
+    }
+    return {
+      sessions,
+      nextOffset: offset + page.length < files.length ? offset + page.length : null,
+      truncated,
+    };
+  });
+
   const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
     workspaceRoot: string,
     completedSources: ReadonlyArray<AgentSessionImportSource>,
+    selection?: AgentSessionSelection,
   ) {
     const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
     const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
@@ -2238,7 +2337,7 @@ export const make = Effect.gen(function* () {
     const cutoffMs = nowMs - RECENT_THREAD_WINDOW_MS;
 
     // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
-    if (cachedCandidates === null || cachedCandidates.metadataTruncated) {
+    if (selection || cachedCandidates === null || cachedCandidates.metadataTruncated) {
       cachedCandidates = yield* collectCandidates();
     }
     const { candidates } = cachedCandidates;
@@ -2305,13 +2404,19 @@ export const make = Effect.gen(function* () {
       const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
       if (!path.isAbsolute(expanded)) continue;
       const resolved = path.resolve(expanded);
+      if (
+        selection &&
+        (candidate.source === "pi" || candidate.providerInstanceId !== selection.providerInstanceId)
+      )
+        continue;
       if (!(yield* belongsToRoot(resolved))) continue;
 
       for (const transcript of candidate.transcripts) {
         if (
           transcript.mtimeMs === null ||
-          transcript.mtimeMs < cutoffMs ||
-          transcript.mtimeMs > nowMs
+          (selection
+            ? transcript.filePath !== selection.filePath
+            : transcript.mtimeMs < cutoffMs || transcript.mtimeMs > nowMs)
         ) {
           continue;
         }
@@ -2512,7 +2617,10 @@ export const make = Effect.gen(function* () {
             }
             return Option.none<AgentSessionRecentThread>();
           }
-          if (parsedThread === null) {
+          if (
+            parsedThread === null ||
+            (selection && parsedThread.providerSessionId !== selection.providerSessionId)
+          ) {
             return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
           }
           // Unusable transcripts still cost bytes, but charging a slot would block older
@@ -2555,9 +2663,10 @@ export const make = Effect.gen(function* () {
   const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
     workspaceRoot,
     completedSources = [],
-  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
+    selection,
+  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources, selection));
 
-  return AgentSessionScanner.of({ scan, recentThreads });
+  return AgentSessionScanner.of({ scan, list, recentThreads });
 });
 
 export const layer = Layer.effect(AgentSessionScanner, make).pipe(

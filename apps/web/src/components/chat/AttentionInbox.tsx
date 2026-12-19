@@ -99,7 +99,7 @@ export function AttentionInbox() {
   const route = resolveThreadRouteTarget(useParams({ strict: false }));
   const narrow = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
   const [view, setView] = useState<View | null>(null);
-  const importing = useChatSplitStore(state => state.panel === "import");
+  const importing = useChatSplitStore((state) => state.panel === "import");
   const visits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const threads = useVisibleThreadShells();
   const items = threads
@@ -144,7 +144,10 @@ export function AttentionInbox() {
       if (event.code !== "KeyI" && event.code !== "KeyQ" && event.code !== "KeyU") return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if(event.code === "KeyU"){useChatSplitStore.getState().showPanel("import");return;}
+      if (event.code === "KeyU") {
+        useChatSplitStore.getState().showPanel("import");
+        return;
+      }
       setView(event.code === "KeyI" ? "inbox" : "queue");
     };
     window.addEventListener("keydown", keydown, true);
@@ -197,7 +200,13 @@ export function AttentionInbox() {
         >
           <ListChecksIcon />
         </Button>
-        <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Import sessions`} title={gt`Import sessions`} onClick={() => useChatSplitStore.getState().showPanel("import")}>
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={gt`Import sessions`}
+          title={gt`Import sessions`}
+          onClick={() => useChatSplitStore.getState().showPanel("import")}
+        >
           <ImportIcon />
         </Button>
       </div>

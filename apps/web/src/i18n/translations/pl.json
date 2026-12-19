@@ -25119,5 +25119,16 @@
   "ad411ea5e8f521c7": "Brak dostępnych modeli.",
   "ce23c904a15270db": ["Wyślij do wybranych modeli (", ["count"], ")"],
   "17f44b1329eebea3": "Wybierz · Zatwierdź · Odrzuć · Otwórz",
-  "93add68cc0be73d4": "Ostatnie wywołania narzędzi"
+  "93add68cc0be73d4": "Ostatnie wywołania narzędzi",
+  "d31a3fff7f3ffd7c": "Importuj sesje",
+  "25d23553060aaaf8": "Skopiuj rozmow? z Claude Code lub Codex do jej projektu. Orygina? pozostanie bez zmian.",
+  "93bb658aa2ffef3b": "Po??cz si? z komputerem, na kt?rym mo?esz tworzy? w?tki.",
+  "739f4faa98a3c2fd": "Nie uda?o si? zaimportowa? sesji. Od?wie? i spr?buj ponownie.",
+  "dc55130f09b1f61c": "Nast?pna wiadomo?? rozpocznie now? sesj? z zaimportowan? histori?.",
+  "3edce43a1013c875": "Nowsze",
+  "49907284853c4fab": "Starsze",
+  "244ae172ce6eb204": "Nie uda?o si? pobra? listy sesji.",
+  "9d8e65a6c35f092b": "Wyszukiwanie sesji?",
+  "ae0c1848712eb6a0": "Nie znaleziono sesji.",
+  "fbecd088fa73cff9": "Importuj"
 }

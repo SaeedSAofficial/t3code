@@ -10854,6 +10854,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   fork.pipe(
                     Effect.catchTags({
                       CodexAppServerRequestError: (cause) =>
+                        !threadInput.preserveSource &&
                         /\bsession \S+ is archived\b|\bcodex unarchive\b/i.test(cause.errorMessage)
                           ? client.raw
                               .request("thread/unarchive", { threadId })

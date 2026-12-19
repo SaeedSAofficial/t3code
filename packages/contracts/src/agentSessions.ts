@@ -1,5 +1,11 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, NonNegativeInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  ThreadId,
+  IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 export const AgentSessionSource = Schema.Literals(["claudeAgent", "codex", "pi"]);
@@ -47,6 +53,41 @@ export const AgentSessionScanResult = Schema.Struct({
   truncated: Schema.optional(Schema.Boolean),
 });
 export type AgentSessionScanResult = typeof AgentSessionScanResult.Type;
+
+export const AgentSessionListInput = Schema.Struct({ offset: NonNegativeInt });
+export type AgentSessionListInput = typeof AgentSessionListInput.Type;
+export const AgentSessionSelection = Schema.Struct({
+  providerInstanceId: ProviderInstanceId,
+  providerSessionId: TrimmedNonEmptyString,
+  filePath: TrimmedNonEmptyString,
+});
+export type AgentSessionSelection = typeof AgentSessionSelection.Type;
+export const AgentSessionSummary = Schema.Struct({
+  selection: AgentSessionSelection,
+  provider: Schema.Literals(["claudeAgent", "codex"]),
+  path: TrimmedNonEmptyString,
+  projectId: Schema.optional(ProjectId),
+  firstPrompt: Schema.String,
+  updatedAt: IsoDateTime,
+});
+export type AgentSessionSummary = typeof AgentSessionSummary.Type;
+export const AgentSessionListResult = Schema.Struct({
+  sessions: Schema.Array(AgentSessionSummary),
+  nextOffset: Schema.NullOr(NonNegativeInt),
+  truncated: Schema.Boolean,
+});
+export type AgentSessionListResult = typeof AgentSessionListResult.Type;
+export const AgentSessionCopyInput = Schema.Struct({
+  projectId: ProjectId,
+  expectedWorkspaceRoot: TrimmedNonEmptyString,
+  selection: AgentSessionSelection,
+});
+export type AgentSessionCopyInput = typeof AgentSessionCopyInput.Type;
+export const AgentSessionCopyResult = Schema.Struct({
+  threadId: Schema.NullOr(ThreadId),
+  continuation: Schema.Literals(["fork", "context", "existing"]),
+});
+export type AgentSessionCopyResult = typeof AgentSessionCopyResult.Type;
 
 export const AgentSessionImportInput = Schema.Struct({
   projectId: ProjectId,

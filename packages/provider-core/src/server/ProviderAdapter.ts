@@ -699,6 +699,7 @@ export interface ProviderAdapterV2RollbackThreadInput {
 }
 
 export interface ProviderAdapterV2ForkThreadInput {
+  readonly preserveSource?: boolean;
   readonly sourceProviderThread: OrchestrationV2ProviderThread;
   readonly sourceProviderTurns?: ReadonlyArray<OrchestrationV2ProviderTurn>;
   readonly providerTurnId?: ProviderTurnId;
