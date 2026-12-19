@@ -153,6 +153,7 @@ function comparisonTree(
 }
 
 interface ChatSplitState {
+  readonly routeKey: string | null;
   readonly layouts: readonly SavedLayout[];
   saveLayout: (name: string, mainThreadKey: string, draftId: string | null) => void;
   deleteLayout: (name: string) => void;
@@ -177,6 +178,7 @@ export const useChatSplitStore = create<ChatSplitState>()(
   persist(
     (set, get) => ({
       root: MAIN_LEAF,
+      routeKey: null,
       panel: null,
       showPanel: (panel) => set({ panel }),
       layouts: [],

@@ -250,8 +250,7 @@ export function ChatSplitLayout(props: {
   const showPanel = useChatSplitStore((state) => state.showPanel);
   const maximized = useChatSplitStore((state) => state.maximized);
   useChatSplitShortcuts(props.enabled && !narrow);
-  const previous = useRef(props.mainThreadKey);
-  const pending = useRef<string | null>(null);
+
   const create = useNewThreadHandler();
   const newChat = (id: string) => {
     const source =
@@ -261,13 +260,19 @@ export function ChatSplitLayout(props: {
     const project =
       readThreadShell(ref) ?? useComposerDraftStore.getState().getDraftSessionByRef(ref);
     if (!project) return;
-    pending.current = id;
+
     void create(
       { environmentId: ref.environmentId, projectId: project.projectId },
-      { fresh: true },
-    ).finally(() => {
-      if (previous.current === props.mainThreadKey) pending.current = null;
-    });
+      {
+        fresh: true,
+        beforeNavigate: (threadId) => {
+          if (id !== MAIN_PANE_ID)
+            useChatSplitStore
+              .getState()
+              .setThread(id, threadKey({ environmentId: ref.environmentId, threadId }));
+        },
+      },
+    );
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register the window shortcut while split controls are available
   useEffect(() => {
@@ -287,12 +292,10 @@ export function ChatSplitLayout(props: {
     if (!props.enabled || !props.mainThreadKey) return;
     const state = useChatSplitStore.getState();
     const leaves = listPaneLeaves(state.root);
-    const target =
-      leaves.find((leaf) => leaf.threadKey === props.mainThreadKey) ??
-      leaves.find((leaf) => leaf.id === pending.current);
-    const old = previous.current;
-    previous.current = props.mainThreadKey;
-    pending.current = null;
+    const target = leaves.find((leaf) => leaf.threadKey === props.mainThreadKey);
+    const old = state.routeKey;
+    useChatSplitStore.setState({ routeKey: props.mainThreadKey });
+
     if (target)
       useChatSplitStore.setState({
         root: routePane(state.root, target.id, old === props.mainThreadKey ? null : old),
