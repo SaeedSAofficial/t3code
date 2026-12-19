@@ -27,6 +27,24 @@ export type ChatPaneNode = ChatPaneLeaf | ChatPaneSplit;
 
 export const MAIN_LEAF: ChatPaneLeaf = { kind: "leaf", id: MAIN_PANE_ID, threadKey: null };
 
+export function routePane(
+  root: ChatPaneNode,
+  targetId: string,
+  previous: string | null,
+): ChatPaneNode {
+  if (targetId === MAIN_PANE_ID) return root;
+  if (root.kind === "leaf") {
+    if (root.id === MAIN_PANE_ID) return { ...root, id: targetId, threadKey: previous };
+    if (root.id === targetId) return { ...root, id: MAIN_PANE_ID, threadKey: null };
+    return root;
+  }
+  return {
+    ...root,
+    first: routePane(root.first, targetId, previous),
+    second: routePane(root.second, targetId, previous),
+  };
+}
+
 function updatePane(
   node: ChatPaneNode,
   id: string,

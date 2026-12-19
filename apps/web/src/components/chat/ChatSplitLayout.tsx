@@ -1,10 +1,14 @@
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { BackgroundThreadContext } from "./backgroundThread";
+import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { readThreadShell } from "../../state/entities";
 import { useGT } from "gt-react";
-import { SquareArrowOutUpRightIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -20,6 +24,7 @@ import {
   type ChatPaneSplit,
   listPaneLeaves,
   MAIN_LEAF,
+  routePane,
   MAIN_PANE_ID,
   useChatSplitStore,
 } from "../../chatSplitStore";
@@ -32,19 +37,19 @@ import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { isEditableFocused } from "../../lib/editableFocus";
-import type { SideChatParentPanel } from "../../lib/sideChatPane";
+
 import { cn } from "../../lib/utils";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 import { useQuietThreadShell, useVisibleThreadShells } from "../../state/entities";
 import { useThreadPopout } from "../../threadPopoutStore";
-import { buildThreadRouteParams } from "../../threadRoutes";
+
 import ChatView from "../ChatView";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { BackgroundThreadContext } from "./backgroundThread";
+
 import { focusChatPaneContent, SplitChatControl } from "./SplitChatControl";
 
 const MIN_PANE_FRACTION = 0.12;
@@ -245,9 +250,54 @@ export function ChatSplitLayout(props: {
   const showPanel = useChatSplitStore((state) => state.showPanel);
   const maximized = useChatSplitStore((state) => state.maximized);
   useChatSplitShortcuts(props.enabled && !narrow);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- navigation opens the route in main, which a maximized side pane can hide
+  const previous = useRef(props.mainThreadKey);
+  const pending = useRef<string | null>(null);
+  const create = useNewThreadHandler();
+  const newChat = (id: string) => {
+    const source =
+      listPaneLeaves(stored).find((leaf) => leaf.id === id)?.threadKey ?? props.mainThreadKey;
+    if (!source) return;
+    const ref = parseThreadKey(source);
+    const project =
+      readThreadShell(ref) ?? useComposerDraftStore.getState().getDraftSessionByRef(ref);
+    if (!project) return;
+    pending.current = id;
+    void create(
+      { environmentId: ref.environmentId, projectId: project.projectId },
+      { fresh: true },
+    ).finally(() => {
+      if (previous.current === props.mainThreadKey) pending.current = null;
+    });
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register the window shortcut while split controls are available
   useEffect(() => {
-    if (props.enabled && props.mainThreadKey) useChatSplitStore.getState().focus(MAIN_PANE_ID);
+    if (!props.enabled || narrow) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.altKey && event.code === "KeyN") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        newChat(useChatSplitStore.getState().focusedPaneId);
+      }
+    };
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reconcile router navigation before painting duplicate chats
+  useLayoutEffect(() => {
+    if (!props.enabled || !props.mainThreadKey) return;
+    const state = useChatSplitStore.getState();
+    const leaves = listPaneLeaves(state.root);
+    const target =
+      leaves.find((leaf) => leaf.threadKey === props.mainThreadKey) ??
+      leaves.find((leaf) => leaf.id === pending.current);
+    const old = previous.current;
+    previous.current = props.mainThreadKey;
+    pending.current = null;
+    if (target)
+      useChatSplitStore.setState({
+        root: routePane(state.root, target.id, old === props.mainThreadKey ? null : old),
+      });
+    state.focus(MAIN_PANE_ID);
   }, [props.enabled, props.mainThreadKey]);
   const [drag, setDrag] = useState<{ id: string; ratio: number } | null>(null);
   const { panes, handles } = layoutPanes(root, drag);
@@ -294,6 +344,7 @@ export function ChatSplitLayout(props: {
         <PaneLeafView
           key={leaf.id}
           leaf={leaf}
+          newChat={() => newChat(leaf.id)}
           active={props.enabled}
           narrow={narrow}
           maximized={split && maximized}
@@ -347,6 +398,7 @@ export function ChatSplitLayout(props: {
 }
 
 function PaneLeafView(props: {
+  readonly newChat: () => void;
   readonly leaf: ChatPaneLeaf;
   readonly active: boolean;
   readonly narrow: boolean;
@@ -404,6 +456,7 @@ function PaneLeafView(props: {
     event.stopPropagation();
     const action = await api.contextMenu.show(
       [
+        { id: "new", label: gt`New chat` },
         { id: "row", label: gt`Split right` },
         { id: "column", label: gt`Split down` },
         {
@@ -418,6 +471,7 @@ function PaneLeafView(props: {
       contextMenuSourceOf(event),
     );
     const store = useChatSplitStore.getState();
+    if (action === "new") props.newChat();
     if (action === "row" || action === "column") store.split(leaf.id, action);
     if (action === "maximize") store.toggleMaximize(leaf.id);
     if (action === "reset") store.setZoom(leaf.id, 100);
@@ -431,7 +485,6 @@ function PaneLeafView(props: {
       inert={hidden}
       onContextMenuCapture={(event) => void menu(event)}
       data-chat-pane-id={leaf.id}
-      data-side-chat-pane={isMain ? undefined : ""}
       tabIndex={bounds ? -1 : undefined}
       onPointerDownCapture={() => focus(leaf.id)}
       onFocusCapture={() => focus(leaf.id)}
@@ -469,7 +522,13 @@ function PaneLeafView(props: {
             : null
         }
       >
-        {isMain ? props.main : <SplitPane leaf={leaf} mainThreadKey={props.mainThreadKey} />}
+        <BackgroundThreadContext value={!props.active || (!!bounds && !focused)}>
+          {isMain ? (
+            props.main
+          ) : (
+            <SplitPane newChat={props.newChat} leaf={leaf} mainThreadKey={props.mainThreadKey} />
+          )}
+        </BackgroundThreadContext>
         {bounds && key && (
           <PaneEffects key={key} threadKey={key} focused={props.active && focused} />
         )}
@@ -482,7 +541,6 @@ function PaneHeader(props: {
   readonly paneId: string;
   readonly title: string;
   readonly trailing?: ReactNode;
-  readonly onOpenInMain?: (() => void) | undefined;
 }) {
   const gt = useGT();
   return (
@@ -494,22 +552,6 @@ function PaneHeader(props: {
       <PaneHeaderStatus />
       <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
       {props.trailing}
-      {props.onOpenInMain ? (
-        <SharedTooltipTrigger
-          render={
-            <Button
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={gt`Open in main pane`}
-              onClick={props.onOpenInMain}
-            >
-              <SquareArrowOutUpRightIcon />
-            </Button>
-          }
-          label={gt`Open in main pane`}
-          side="bottom"
-        />
-      ) : null}
       <SplitChatControl paneId={props.paneId} />
       <SharedTooltipTrigger
         render={
@@ -534,89 +576,51 @@ function PaneHeader(props: {
   );
 }
 
-function SplitPane(props: { readonly leaf: ChatPaneLeaf; readonly mainThreadKey: string | null }) {
+function SplitPane(props: {
+  readonly newChat: () => void;
+  readonly leaf: ChatPaneLeaf;
+  readonly mainThreadKey: string | null;
+}) {
   const { leaf } = props;
   const threadRef = leaf.threadKey === null ? null : parseThreadKey(leaf.threadKey);
-  if (threadRef === null)
-    return <PanePicker paneId={leaf.id} mainThreadKey={props.mainThreadKey} />;
-  return (
-    <PaneThread
-      paneId={leaf.id}
-      threadRef={threadRef}
-      shownInMain={leaf.threadKey === props.mainThreadKey}
-    />
-  );
+  if (threadRef === null || leaf.threadKey === props.mainThreadKey)
+    return (
+      <PanePicker newChat={props.newChat} paneId={leaf.id} mainThreadKey={props.mainThreadKey} />
+    );
+  return <PaneThread threadRef={threadRef} />;
 }
 
-function PaneThread(props: {
-  readonly paneId: string;
-  readonly threadRef: ScopedThreadRef;
-  readonly shownInMain: boolean;
-}) {
-  const { paneId, threadRef } = props;
+function PaneThread({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
-  const navigate = useNavigate();
+  const draftId = useComposerDraftStore((state) => state.getDraftIdByRef(threadRef));
   const shell = useQuietThreadShell(threadRef);
   const snapshotLoaded = useEnvironmentShellHasSnapshot(threadRef.environmentId);
   const poppedOut = useThreadPopout(threadRef) !== undefined;
-  const setThread = useChatSplitStore((state) => state.setThread);
-  const openInMain = () =>
-    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
-  // The diff panel and the terminal drawer belong to the full thread view, so both lead there.
-  const panel: SideChatParentPanel = {
-    hostRef: threadRef,
-    openToolDiff: openInMain,
-    runShellCommand: openInMain,
-  };
-  const title = shell?.title ?? gt`Chat`;
-  const header = (
-    <PaneHeader
-      paneId={paneId}
-      title={title}
-      onOpenInMain={props.shownInMain ? undefined : openInMain}
-      trailing={
-        <Button variant="ghost" size="xs" onClick={() => setThread(paneId, null)}>
-          {gt({ context: "verb, choose a different chat" })`Change`}
-        </Button>
-      }
-    />
-  );
-  let body: ReactNode;
-  if (props.shownInMain) {
-    body = (
-      <p className="p-3 text-xs text-muted-foreground">{gt`This chat is open in the main pane.`}</p>
+  if (poppedOut) return <PoppedOutThreadState threadRef={threadRef} />;
+  if (!shell && draftId)
+    return (
+      <ComposerHandleContext value={null}>
+        <ChatView {...threadRef} draftId={draftId} routeKind="draft" />
+      </ComposerHandleContext>
     );
-  } else if (poppedOut) {
-    body = <PoppedOutThreadState threadRef={threadRef} />;
-  } else if (!shell || shell.deletedAt !== null || shell.archivedAt !== null) {
-    body = (
-      <p role="status" className="p-3 text-xs text-muted-foreground">
+  if (!shell || shell.deletedAt !== null || shell.archivedAt !== null)
+    return (
+      <p role="status">
         {snapshotLoaded ? gt`This thread is no longer there.` : gt`Loading the thread…`}
       </p>
     );
-  } else {
-    body = (
-      <BackgroundThreadContext value>
-        <ComposerHandleContext value={null}>
-          <ChatView
-            environmentId={threadRef.environmentId}
-            threadId={threadRef.threadId}
-            routeKind="server"
-            embedded={panel}
-          />
-        </ComposerHandleContext>
-      </BackgroundThreadContext>
-    );
-  }
   return (
-    <>
-      {header}
-      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
-    </>
+    <ComposerHandleContext value={null}>
+      <ChatView {...threadRef} routeKind="server" />
+    </ComposerHandleContext>
   );
 }
 
-function PanePicker(props: { readonly paneId: string; readonly mainThreadKey: string | null }) {
+function PanePicker(props: {
+  readonly newChat: () => void;
+  readonly paneId: string;
+  readonly mainThreadKey: string | null;
+}) {
   const { paneId } = props;
   const gt = useGT();
   const shells = useVisibleThreadShells();
@@ -627,7 +631,6 @@ function PanePicker(props: { readonly paneId: string; readonly mainThreadKey: st
   const focused = useChatSplitStore((state) => state.focusedPaneId === paneId);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const openKeys = new Set(listPaneLeaves(root).map((leaf) => leaf.threadKey));
   const needle = query.trim().toLowerCase();
   const results = shells
     .filter(
@@ -641,14 +644,19 @@ function PanePicker(props: { readonly paneId: string; readonly mainThreadKey: st
       shell,
       key: threadKey({ environmentId: shell.environmentId, threadId: shell.id }),
     }))
-    .filter(({ key }) => key !== props.mainThreadKey && !openKeys.has(key))
+
     .toSorted((a, b) => b.shell.updatedAt.localeCompare(a.shell.updatedAt))
     .slice(0, PICKER_RESULT_LIMIT);
 
   const clampedHighlight = Math.min(highlight, Math.max(0, results.length - 1));
   const choose = (key: string) => {
-    setThread(paneId, key);
-    requestAnimationFrame(() => focusChatPaneContent(paneId));
+    const existing =
+      key === props.mainThreadKey
+        ? MAIN_PANE_ID
+        : listPaneLeaves(root).find((leaf) => leaf.threadKey === key)?.id;
+    if (!existing) setThread(paneId, key);
+    useChatSplitStore.getState().focus(existing ?? paneId);
+    requestAnimationFrame(() => focusChatPaneContent(existing ?? paneId));
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -674,7 +682,11 @@ function PanePicker(props: { readonly paneId: string; readonly mainThreadKey: st
 
   return (
     <>
-      <PaneHeader paneId={paneId} title={gt`Open a chat in this pane`} />
+      <PaneHeader
+        trailing={<Button size="xs" onClick={props.newChat}>{gt`New chat`}</Button>}
+        paneId={paneId}
+        title={gt`Open a chat in this pane`}
+      />
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 [zoom:var(--chat-pane-zoom)]">
         <Input
           data-chat-pane-picker-input

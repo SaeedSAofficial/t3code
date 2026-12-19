@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { listPaneLeaves, MAIN_LEAF, MAIN_PANE_ID, useChatSplitStore } from "./chatSplitStore";
+import {
+  routePane,
+  listPaneLeaves,
+  MAIN_LEAF,
+  MAIN_PANE_ID,
+  useChatSplitStore,
+} from "./chatSplitStore";
 
 const state = useChatSplitStore.getState;
 const key = "env\u0000chat";
@@ -8,6 +14,19 @@ const key = "env\u0000chat";
 describe("chat split layout", () => {
   beforeEach(() => {
     useChatSplitStore.setState(useChatSplitStore.getInitialState());
+  });
+
+  it("preserves the chats and zoom in physical slots when navigation changes route owner", () => {
+    state().split(MAIN_PANE_ID, "row");
+    const right = state().focusedPaneId;
+    state().setThread(right, key);
+    state().setZoom(right, 125);
+    const root = routePane(state().root, right, "previous");
+    expect(listPaneLeaves(root)).toEqual([
+      { kind: "leaf", id: right, threadKey: "previous" },
+      { ...MAIN_LEAF, zoom: 125 },
+    ]);
+    expect(routePane(root, right, key)).toEqual(state().root);
   });
 
   it("splits the focused chat, preserving the other pane and its size", () => {

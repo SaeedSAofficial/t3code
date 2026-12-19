@@ -3973,7 +3973,7 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
-      {!poppedOut && <SplitChatControl />}
+      {!poppedOut && <SplitChatControl paneId={currentPane?.id ?? "main"} />}
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   );

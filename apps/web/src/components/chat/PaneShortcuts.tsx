@@ -12,6 +12,7 @@ export function PaneShortcuts({
 }) {
   const gt = useGT();
   const entries = [
+    [gt`New chat`, "Ctrl+Alt+N"],
     [gt`Split right`, "Ctrl+Alt+D"],
     [gt`Split down`, "Ctrl+Alt+Shift+D"],
     [gt`Focus adjacent pane`, "Ctrl+Alt+← ↑ ↓ →"],
