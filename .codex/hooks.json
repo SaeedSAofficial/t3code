@@ -1,0 +1,76 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/agent/working_memory.py\" hook codex",
+            "commandWindows": "python -I -c \"import runpy,subprocess;runpy.run_path(subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip()+'/scripts/agent/working_memory.py',run_name='__main__')\" hook codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/agent/working_memory.py\" hook codex",
+            "commandWindows": "python -I -c \"import runpy,subprocess;runpy.run_path(subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip()+'/scripts/agent/working_memory.py',run_name='__main__')\" hook codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/agent/working_memory.py\" hook codex",
+            "commandWindows": "python -I -c \"import runpy,subprocess;runpy.run_path(subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip()+'/scripts/agent/working_memory.py',run_name='__main__')\" hook codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/agent/working_memory.py\" hook codex",
+            "commandWindows": "python -I -c \"import runpy,subprocess;runpy.run_path(subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip()+'/scripts/agent/working_memory.py',run_name='__main__')\" hook codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/agent/working_memory.py\" hook codex",
+            "commandWindows": "python -I -c \"import runpy,subprocess;runpy.run_path(subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip()+'/scripts/agent/working_memory.py',run_name='__main__')\" hook codex",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/agent/working_memory.py\" hook codex",
+            "commandWindows": "python -I -c \"import runpy,subprocess;runpy.run_path(subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip()+'/scripts/agent/working_memory.py',run_name='__main__')\" hook codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
