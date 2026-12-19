@@ -28,7 +28,7 @@ export function PaneMeter({ usage }: { usage: ContextWindowSnapshot | null }) {
           aria-label={label}
           className={cn(
             "shrink-0 rounded px-1 text-2xs tabular-nums [-webkit-app-region:no-drag]",
-            percent !== null && percent >= 80
+            percent !== null && percent >= 75
               ? "bg-warning/10 text-warning-foreground"
               : "text-muted-foreground",
           )}

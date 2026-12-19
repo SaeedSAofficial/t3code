@@ -268,6 +268,7 @@ import {
   SidebarThreadGroup,
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
+import { ProviderMeter } from "./sidebar/ProviderMeter";
 import { AttentionInbox } from "./chat/AttentionInbox";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
@@ -4170,6 +4171,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      <ProviderMeter />
       <SidebarChromeFooter />
     </SidebarFolderDrop>
   );
