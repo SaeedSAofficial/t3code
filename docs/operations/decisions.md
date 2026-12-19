@@ -14,3 +14,4 @@ Append only. A line is added only after Saeed decides, in his words. Recommendat
 | 2026-12-19 | Goal: offer the work to the T3 team. Feature PRs are auto-closed, so use an Ideas discussion.               | Saeed                        | Draft offered, not written |
 | 2026-12-19 | Add a usage meter in the sidebar; curate T3 around the CoS skill and the 4 memory layers.                   | Codex (when go)              | Phase 3                    |
 | 2026-12-19 | Install the CoS workflow, skill and memory structure in this project.                                       | Claude                       | Done                       |
+| 2026-12-19 | "we want the panes all to be main, not side"; panes must not switch places; start new chats inside panes.   | Codex (when go)              | Phase 2.5                  |

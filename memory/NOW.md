@@ -11,7 +11,8 @@ Updated 19 Dec 2026 by Claude (CoS). [Snapshot](snapshots/2026-12-19.md)
 
 - Phase 2 partly committed: `8c0349b2` (attention inbox, saved layouts, ask several agents).
 - **Uncommitted Phase 2 work in the tree** (~27 files): approval queue, token/cost meter, activity strip, Import sessions. Left by the Codex job started from the official app's chat; that job may still be running there and can only be stopped from that chat.
-- Next when go: Phase 3 "Saeed edition", sidebar usage meter first.
+- Saeed's pane issues, 19 Dec (Phase 2.5, do first): (1) all panes must be equal "main" panes, not side panes; (2) switching between two panes swaps their places, and a chat open in two panes shows "This chat is open in the main pane"; (3) start a new chat inside a pane (today a pane only opens existing chats).
+- Next when go: Phase 2.5, then Phase 3 "Saeed edition", sidebar usage meter first.
 
 ## Blocked
 
