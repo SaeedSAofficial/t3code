@@ -16,7 +16,8 @@ Updated 19 Dec 2026 by Claude (CoS). [Snapshot](snapshots/2026-12-19.md)
 
 ## Blocked
 
-- None.
+- **Saeed, 19 Dec after installing: "there is a lot of issues"**. Paused for now. Next session: collect his issue list (screenshots welcome), triage, fix one by one. No builds until then.
+- Installed 19 Dec 04:26 from `D:\t3-split-proof\installer-new` (built with T3CODE_DESKTOP_UNTRUSTED_BUNDLE=true to skip the compile cache, and REUSE_RESOURCE_MONITOR=true because the Spectre libs are missing; Rust is in `D:\t3-split-proof\cargo`).
 
 ## Operations and build
 
