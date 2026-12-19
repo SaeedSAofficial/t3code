@@ -11,6 +11,10 @@
 > **About this fork · T3 Code Fork**
 > The Windows x64 installer from this branch includes split chats by default. It uses a separate Windows profile and `~/.t3-fork` for local data. The download links below are for upstream T3 Code.
 >
+> - **Ctrl+Alt+N** starts a new draft in the focused pane. Select an open thread to focus it in place. Each pane has its own composer, terminal and diff controls.
+> - The sidebar shows the highest usage percentage and its reset time for each connected provider, with warnings at 75% and 90%. Daily tokens are unavailable when multiple accounts share a provider total.
+> - **Memory** opens project notes. Edit Now and Cycle, review long-term notes and snapshots, and append lessons from completed replies. Working runs the project script in the terminal on request. Only run it in projects you trust. Refresh the sessions list after checkpointing.
+> - Projects with the Chief of Staff skill get **Brief** and command drafts. The decision timer counts foreground time on requests and turns amber after 50 minutes.
 > - **Ctrl+Alt+D** splits right and **Ctrl+Alt+Shift+D** splits down. Pick a chat, drag the divider to resize, or double-click to equalize.
 > - **Ctrl+Alt+Arrows** moves focus. Add **Shift** to swap panes. **Ctrl+Alt+Enter** maximizes or restores a pane without unloading the others. **Ctrl+Alt+W** closes a side pane.
 > - Pane headers and sidebar numbers show a blue dot while working, an amber exclamation for input or approval, a green check for unseen completion, a red cross for errors, and a grey ring when idle. A moving line shows progress. Waiting panes glow until viewed and completions flash once. Reduced motion uses static indicators.
@@ -20,7 +24,7 @@
 > - **Ctrl+Alt+I** opens the sidebar attention inbox for requests, unseen completions and errors. Its badge counts unread threads. **Ctrl+Alt+Q** opens the approval queue. Use **J/K** to select, **A** to approve once, **D** to deny and **Enter** to open a question or review special permissions.
 > - Use **Saved layouts** beside the split controls or **Ctrl+Alt+L** to name, restore or delete a local snapshot of your panes, sizes, zoom and threads.
 > - **Ask several agents** (**Ctrl+Alt+M**) sends one prompt to selected models in new panes. They share the source workspace in approval-required mode. Concurrent edits can conflict.
-> - Headers show reported context tokens and turn amber at 80% usage. Click a tick below the header to jump to recent tool activity or its collapsed group. Blue means read or search, green edit, amber command, red error and grey other.
+> - Headers show reported context tokens and turn amber at 75% usage. Click a tick below the header to jump to recent tool activity or its collapsed group. Blue means read or search, green edit, amber command, red error and grey other.
 > - Right-click a header for pane actions. Press **?** outside a text field or **Ctrl+Alt+/** anywhere in chat to see the shortcuts. Split controls appear on windows wider than 980 pixels.
 
 <p align="center">
