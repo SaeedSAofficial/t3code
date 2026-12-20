@@ -2,6 +2,8 @@
 
 Updated 19 Dec 2026 by Claude (CoS). [Snapshot](snapshots/2026-12-19.md)
 
+- **Parked work:** everything for later is in `later/README.md` (20 Dec).
+
 ## Goal and plan
 
 - Phases 0, 1, 2, 2.5 and 3 built and committed on `split-chat-panes`. Full plan: `plan-of-record.md`.
