@@ -59,6 +59,9 @@ import {
   slashCommandItemsForPromptPosition,
 } from "./composerSlashCommandSearch";
 
+// Fork commands live in .claude/commands; they are listed under `!`, not `/`.
+const FORK_BANG_COMMANDS: readonly string[] = ["handoff", "brief", "memory", "checkpoint"];
+
 const COMPOSER_PULL_REQUEST_LIST_LIMIT = 99;
 const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
@@ -322,6 +325,12 @@ export function useComposerMenuItems({
         description: command.description ?? command.input?.hint ?? gt`Run provider command`,
       }));
       const query = composerTrigger.query.trim().toLowerCase();
+      if (composerTrigger.bang) {
+        return providerSlashCommandItems
+          .filter((item) => FORK_BANG_COMMANDS.includes(item.command.name))
+          .filter((item) => item.command.name.startsWith(query))
+          .map((item) => ({ ...item, label: `!${item.command.name}` }));
+      }
       const skillItems = slashMenuSkills.map((skill) => ({
         id: `skill:${selectedProvider}:${skill.name}`,
         type: "skill" as const,
@@ -336,6 +345,7 @@ export function useComposerMenuItems({
       // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
+          !FORK_BANG_COMMANDS.includes(item.command.name) &&
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
           (item.command.name !== "clear" || !freshSessionAvailable),
       );

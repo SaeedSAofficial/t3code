@@ -35,6 +35,8 @@ export interface ComposerTrigger {
   query: string;
   rangeStart: number;
   rangeEnd: number;
+  /** Fork: `!` at prompt start lists only the fork's own commands. */
+  bang?: boolean;
 }
 
 export function isPathSuggestionCurrent(
@@ -286,6 +288,15 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   const cursor = clampCursor(text, cursorInput);
   const tokenStart = tokenStartForCursor(text, cursor);
   const token = text.slice(tokenStart, cursor);
+  if (token.startsWith("!") && tokenStart === 0 && !token.includes("/")) {
+    return {
+      kind: "slash-command",
+      query: token.slice(1),
+      rangeStart: tokenStart,
+      rangeEnd: cursor,
+      bang: true,
+    };
+  }
   if (token.startsWith("/")) {
     if (isPathWord(text, tokenStart, cursor, isWhitespace)) return null;
     return {

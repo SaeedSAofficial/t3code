@@ -1,4 +1,3 @@
-import { PaneActivityStrip } from "./PaneTelemetry";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
@@ -1721,26 +1720,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   return (
     <TooltipProvider>
       {activityAnnouncer}
-      <PaneActivityStrip
-        entries={timelineEntries}
-        onJump={(entry) => {
-          const ordinal = entry.projectedItem?.item.ordinal;
-          let index = rows.findIndex(
-            (row) =>
-              (row.kind === "work" || row.kind === "work-live") &&
-              row.groupedEntries.some((candidate) => candidate.id === entry.id),
-          );
-          if (index === -1 && ordinal !== undefined)
-            index = rows.findIndex((row) => (timelineRowHistoryEndOrdinal(row) ?? -1) >= ordinal);
-          if (index === -1) return;
-          navigateTimeline();
-          void listRef.current?.scrollToIndex({
-            index,
-            animated: !prefersReducedMotion,
-            viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-          });
-        }}
-      />
       <MarkdownFindContext value={findActive}>
         <TimelineRowActivityCtx value={activityState}>
           <TooltipScrollDismissArea
